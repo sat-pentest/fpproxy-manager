@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>fp·proxy · 흐름도 배경 모션 후보</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:'Round KR';font-weight:400 500;src:url(../ui/fonts/NanumSquareRoundR.ttf) format('truetype');unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7A3,U+D7B0-D7FF}
+@font-face{font-family:'Round KR';font-weight:600 800;src:url(../ui/fonts/NanumSquareRoundB.ttf) format('truetype');unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7A3,U+D7B0-D7FF}
+@font-face{font-family:'Plex KR';font-weight:400;src:url(../ui/fonts/IBMPlexSansKR-Regular.ttf) format('truetype')}
+@font-face{font-family:'Plex KR';font-weight:500;src:url(../ui/fonts/IBMPlexSansKR-Medium.ttf) format('truetype')}
+@font-face{font-family:'Plex KR';font-weight:600 700;src:url(../ui/fonts/IBMPlexSansKR-SemiBold.ttf) format('truetype')}
+@font-face{font-family:'Plex Mono';font-weight:400;src:url(../ui/fonts/IBMPlexMono-Regular.ttf) format('truetype')}
+@font-face{font-family:'Plex Mono';font-weight:600;src:url(../ui/fonts/IBMPlexMono-SemiBold.ttf) format('truetype')}
+:root{
+  color-scheme:dark;
+  --bg:#0B0D11; --surf:#12151B; --surf2:#191D25; --sunk:#090B0E;
+  --line:rgba(255,255,255,.065); --line2:rgba(255,255,255,.12);
+  --tx:#ECEEF3; --tx2:#C3C8D2; --mut:#868E9E;
+  --lime:#C8F55A; --cyan:#5CD6FF; --coral:#FF6B6B;
+  --sig:var(--lime); --flow:var(--cyan);
+  --sans:'Round KR','Plex KR','Segoe UI','Malgun Gothic',sans-serif;
+  --mono:'Plex Mono',Consolas,'Round KR','Plex KR',monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+body.stopped{--sig:#7D8594; --flow:var(--coral)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:13px;-webkit-font-smoothing:antialiased}
+body{padding:22px 26px 40px;
+  background:radial-gradient(110% 60% at 10% -10%, color-mix(in oklab,var(--sig) 7%,transparent), transparent 70%),var(--bg);background-attachment:fixed}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px}
+header.top h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+header.top p{margin:6px 0 0;color:var(--mut);font-size:12px;line-height:1.6;max-width:760px;word-break:keep-all}
+.ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.ctl label{font-size:11px;color:var(--mut);margin-right:6px}
+.seg{display:inline-flex;background:var(--sunk);border:1px solid var(--line2);border-radius:9px;padding:3px;gap:3px;vertical-align:middle}
+.seg button{border:0;border-radius:6px;padding:5px 11px;background:transparent;color:var(--mut);font:inherit;font-size:11.5px;cursor:pointer}
+.seg button.on{background:var(--surf2);color:var(--tx)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));gap:14px}
+.tile{background:color-mix(in oklab,var(--surf) 86%,transparent);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.tile.big{grid-column:1/-1}
+.tile .meta{display:flex;align-items:flex-start;gap:11px;padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.tile .meta .id{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-family:var(--mono);font-size:11.5px;font-weight:600;
+  background:color-mix(in oklab,var(--sig) 14%,transparent);color:var(--sig);border:1px solid color-mix(in oklab,var(--sig) 35%,transparent)}
+.tile .meta h2{margin:0;font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tile .meta p{margin:4px 0 0;font-size:11.5px;color:var(--mut);line-height:1.55;word-break:keep-all}
+.chip{font-size:10.5px;font-weight:500;padding:1px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--tx2)}
+.chip.re{border-color:color-mix(in oklab,var(--cyan) 40%,transparent);color:var(--cyan)}
+.chip.c0{color:var(--lime);border-color:color-mix(in oklab,var(--lime) 35%,transparent)}
+.chip.c1{color:#FFB547;border-color:rgba(255,181,71,.35)}
+.chip.c2{color:#FF8E8E;border-color:rgba(255,107,107,.35)}
+.chip.now{background:var(--lime);color:#0B0D11;border-color:transparent}
+.fr{position:relative;aspect-ratio:680/250;cursor:zoom-in;overflow:hidden}
+.tile.big .fr{aspect-ratio:auto;height:min(62vh,460px);cursor:zoom-out}
+.fr::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(420px 240px at 50% 50%, color-mix(in oklab,var(--sig) 7%,transparent), transparent 70%)}
+.fr canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fr canvas.pk{z-index:3}
+.fr svg{position:absolute;inset:0;width:100%;height:100%;z-index:2;overflow:visible}
+.base{fill:none;stroke:rgba(255,255,255,.08)}
+.ov{fill:none;stroke:var(--flow);stroke-dasharray:2 10;stroke-linecap:round;opacity:.6;animation:march 1.1s linear infinite}
+body.stopped .ov.out{opacity:0}
+.node{fill:var(--sunk);stroke:rgba(255,255,255,.14)}
+svg text{font-family:var(--sans);font-size:11px;fill:var(--mut)}
+svg text.m{font-family:var(--mono);font-size:11px;fill:var(--tx2)}
+svg text.b{font-size:12.5px;font-weight:600;fill:var(--tx)}
+svg text.cnt{font-family:var(--mono);font-size:10px;fill:var(--mut)}
+.orb-core{fill:var(--sig);transform-box:fill-box;transform-origin:center;animation:breathe 3.2s ease-in-out infinite}
+.orb-ring{fill:none;stroke:var(--sig);stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:ring 2.6s var(--ease) infinite}
+.orb-ring.r2{animation-delay:1.3s}
+.orb-spin{fill:none;stroke:var(--sig);stroke-width:1;stroke-dasharray:3 7;opacity:.45;transform-box:fill-box;transform-origin:center;animation:spin 14s linear infinite}
+.hdot{fill:var(--tx2)}
+body.stopped .orb-ring,body.stopped .orb-core,body.stopped .orb-spin,body.stopped .ov{animation:none}
+body.stopped .orb-ring{opacity:0}
+@keyframes march{to{stroke-dashoffset:-12}}
+@keyframes ring{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.1);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{50%{transform:scale(1.16)}}
+footer{margin-top:18px;color:var(--mut);font-size:11.5px;line-height:1.7;word-break:keep-all;max-width:980px}
+footer b{color:var(--tx2);font-weight:600}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>흐름도 배경 모션 후보</h1>
+    <p>모든 타일은 같은 흐름도(Burp → impersonate-proxy → 호스트 4개)와 같은 패킷을 공유하고 배경만 다릅니다. 타일을 누르면 크게 보고 다시 누르면 돌아옵니다. 앱은 앰비언트 모션을 12fps 공용 시계로 돌리므로 기본값을 12fps로 두었습니다. "세기"는 비교하기 쉽게 배경을 진하게 보여 주는 옵션이고, 0번(현재)은 항상 앱 그대로입니다.</p>
+  </div>
+  <div class="ctl">
+    <span><label>프레임</label><span class="seg" id="sFps"><button data-v="12" class="on">12fps (앱·RDP)</button><button data-v="30">30</button><button data-v="60">60</button></span></span>
+    <span><label>트래픽</label><span class="seg" id="sTr"><button data-v="0">조용</button><button data-v="1" class="on">보통</button><button data-v="2">몰림</button></span></span>
+    <span><label>세기</label><span class="seg" id="sGain"><button data-v="1">앱 그대로</button><button data-v="1.7" class="on">보기 쉽게</button><button data-v="2.6">강조</button></span></span>
+    <span><label>상태</label><span class="seg" id="sSt"><button data-v="run" class="on">실행 중</button><button data-v="stop">정지</button></span></span>
+  </div>
+</header>
+<main class="grid" id="grid"></main>
+<footer>
+  <b>표기 기준.</b> "트래픽 반응"은 CONNECT가 지나갈 때 배경이 같이 반응하는 효과입니다. "부담"은 프레임마다 다시 그리는 양을 기준으로 한 상대 추정이고, 앱에 넣을 때도 12fps 공용 시계와 FPPM_FX 끄기 스위치에 묶습니다. 블러·backdrop-filter는 어느 후보에도 쓰지 않았습니다.
+  고르면 2~3개를 섞는 것도 가능합니다(예: 격자 위에 소나 펄스, 도트 웨이브 위에 패킷 반응 셀).
+</footer>
+
+<script>
+(() => {
+  // ------------------------------------------------------------------ geometry (app viewBox is 620x250; 680 here so long host names fit the tile)
+  const VB = { w: 680, h: 250 }, HUB = [266, 125], BURP = [118, 125];
+  const HOSTS = [
+    { y: 40, h: 'www.example.com', n: 12 }, { y: 98, h: 'assets.example.com', n: 8 },
+    { y: 156, h: 'common.example.com', n: 4 }, { y: 214, h: 'api.example.net', n: 1 },
+  ];
+  const HX = 470;
+  const bez = (p0, p1, p2, p3, u) => { const v = 1 - u; return [0, 1].map((k) => v * v * v * p0[k] + 3 * v * v * u * p1[k] + 3 * v * u * u * p2[k] + u * u * u * p3[k]); };
+  const outPath = (y) => [[292, 125], [380, 125], [380, y], [HX - 8, y]];
+  // route of a packet: burp→hub (0..A) then hub→host (A..1)
+  const A = 0.38;
+  function routePt(hi, u) {
+    if (u <= A) { const k = u / A; return [BURP[0] + (240 - BURP[0]) * k, 125]; }
+    const k = (u - A) / (1 - A), p = outPath(HOSTS[hi].y); return bez(p[0], p[1], p[2], p[3], k);
+  }
+
+  // ------------------------------------------------------------------ colours
+  let SIG = [200, 245, 90];
+  const CY = [92, 214, 255], VI = [169, 139, 255];
+  let GAIN = 1, G = 1.7;   // G = 세기 control; the '현재' tile always draws at 1 so it shows what the app really has
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a * GAIN)).toFixed(3)})`;
+  const rgbaRaw = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+
+  // ------------------------------------------------------------------ backgrounds
+  // each: draw(c, st, t, dt) in CSS px; st.P(x,y) maps viewBox → px; st.s = scale; hit(st, kind, hi)
+  const BG = [
+    { id: '0', name: '현재 · 격자 + 중앙 빛', now: true, react: false, cost: 0,
+      desc: '지금 앱에 들어간 배경. 28px 격자를 가운데만 보이게 마스킹하고 그 위에 연두빛이 깔립니다. 움직이지 않습니다.',
+      static: true,
+      draw(c, st) {
+        c.strokeStyle = rgba([255, 255, 255], .035); c.lineWidth = 1; c.beginPath();
+        for (let x = 0.5; x < st.W; x += 28) { c.moveTo(x, 0); c.lineTo(x, st.H); }
+        for (let y = 0.5; y < st.H; y += 28) { c.moveTo(0, y); c.lineTo(st.W, y); }
+        c.stroke(); maskEllipse(c, st);
+      } },
+
+    { id: 'A', name: '소나 펄스', react: true, cost: 0,
+      desc: '허브에서 동심원이 3초마다 한 번씩 천천히 퍼집니다. CONNECT가 허브를 지날 때마다 조금 더 밝은 원이 하나 더 나갑니다.',
+      init(st) { st.rings = []; st.next = 0; },
+      hit(st, kind) { if (kind === 'hub') st.rings.push({ t: st.t, k: 1.5 }); },
+      draw(c, st, t) {
+        if (t >= st.next) { st.rings.push({ t, k: 1 }); st.next = t + 3.2; }
+        const [hx, hy] = st.P(...HUB), max = Math.hypot(st.W, st.H) * .55;
+        c.lineWidth = 1; c.strokeStyle = rgba([255, 255, 255], .03);
+        for (const r of [60, 120, 180, 240]) { c.beginPath(); c.arc(hx, hy, r * st.s, 0, 7); c.stroke(); }
+        st.rings = st.rings.filter((r) => t - r.t < 3);
+        for (const r of st.rings) {
+          const a = (t - r.t) / 3, rad = 30 * st.s + a * max;
+          c.beginPath(); c.arc(hx, hy, rad, 0, 7); c.lineWidth = 1.3; c.strokeStyle = rgba(SIG, Math.pow(1 - a, 1.7) * .26 * r.k); c.stroke();
+        }
+      } },
+
+    { id: 'B', name: '도트 매트릭스 웨이브', react: true, cost: 1,
+      desc: '점 격자의 밝기가 허브에서 바깥으로 잔잔한 물결처럼 번집니다. 패킷이 호스트에 닿으면 그 자리에서 작은 파문이 퍼집니다.',
+      init(st) { st.rip = []; },
+      hit(st, kind, hi) { if (kind === 'host') st.rip.push({ t: st.t, at: st.P(HX, HOSTS[hi].y) }); },
+      draw(c, st, t) {
+        const [hx, hy] = st.P(...HUB), g = 15;
+        st.rip = st.rip.filter((r) => t - r.t < 1.6);
+        for (let y = g / 2; y < st.H; y += g) for (let x = g / 2; x < st.W; x += g) {
+          const d = Math.hypot(x - hx, y - hy);
+          let a = .05 + Math.max(0, Math.sin(d / 24 - t * 2)) * .10 * Math.exp(-d / 340);
+          for (const r of st.rip) { const age = t - r.t, R = age * 170, dd = Math.hypot(x - r.at[0], y - r.at[1]); a += Math.exp(-((dd - R) ** 2) / 260) * .4 * (1 - age / 1.6); }
+          c.fillStyle = rgba(d < 150 ? SIG : [200, 210, 225], a); c.fillRect(x - .8, y - .8, 1.6, 1.6);
+        }
+      } },
+
+    { id: 'C', name: '레이더 스윕', react: false, cost: 1,
+      desc: '허브를 축으로 부채꼴 빛이 6초에 한 바퀴 돕니다. 빛이 지나간 호스트 자리에 잠깐 잔광이 남습니다. 예전에 뺀 스캔 스윕과 결이 비슷하니 참고용입니다.',
+      draw(c, st, t) {
+        const [hx, hy] = st.P(...HUB), ang = (t * Math.PI * 2 / 6) % (Math.PI * 2), R = Math.hypot(st.W, st.H);
+        c.lineWidth = 1; c.strokeStyle = rgba([255, 255, 255], .035);
+        for (const r of [60, 120, 180, 240, 300]) { c.beginPath(); c.arc(hx, hy, r * st.s, 0, 7); c.stroke(); }
+        c.beginPath(); c.moveTo(0, hy); c.lineTo(st.W, hy); c.moveTo(hx, 0); c.lineTo(hx, st.H); c.strokeStyle = rgba([255, 255, 255], .025); c.stroke();
+        const w = Math.PI / 3, gr = c.createConicGradient(ang - w, hx, hy);
+        gr.addColorStop(0, rgba(SIG, 0)); gr.addColorStop(w / (Math.PI * 2), rgba(SIG, .14)); gr.addColorStop(w / (Math.PI * 2) + .002, rgba(SIG, 0)); gr.addColorStop(1, rgba(SIG, 0));
+        c.fillStyle = gr; c.beginPath(); c.arc(hx, hy, R, 0, 7); c.fill();
+        for (const h of HOSTS) {
+          const [x, y] = st.P(HX, h.y), ha = (Math.atan2(y - hy, x - hx) + Math.PI * 2) % (Math.PI * 2);
+          const d = (ang - ha + Math.PI * 4) % (Math.PI * 2);
+          if (d < 1.4) { const a = (1 - d / 1.4); const gg = c.createRadialGradient(x, y, 0, x, y, 16 * st.s); gg.addColorStop(0, rgba(SIG, .45 * a)); gg.addColorStop(1, rgba(SIG, 0)); c.fillStyle = gg; c.beginPath(); c.arc(x, y, 16 * st.s, 0, 7); c.fill(); }
+        }
+      } },
+
+    { id: 'D', name: '등고선 지형', react: true, cost: 1,
+      desc: '허브를 중심으로 등고선 일곱 겹이 아주 천천히 일렁입니다. 트래픽이 들어오면 선이 잠깐 밝아집니다. 차분하고 지도 같은 느낌입니다.',
+      draw(c, st, t) {
+        const [hx, hy] = st.P(...HUB);
+        for (let k = 1; k <= 8; k++) {
+          const R = (30 + k * 30) * st.s; c.beginPath();
+          for (let i = 0; i <= 72; i++) {
+            const th = i / 72 * Math.PI * 2;
+            const r = R * (1 + .09 * Math.sin(3 * th + t * .35 + k) + .05 * Math.sin(5 * th - t * .25 + k * 1.7));
+            const x = hx + Math.cos(th) * r * 1.5, y = hy + Math.sin(th) * r;
+            i ? c.lineTo(x, y) : c.moveTo(x, y);
+          }
+          c.lineWidth = 1; c.strokeStyle = rgba(k < 3 ? SIG : [210, 220, 235], .045 + st.E * .07 + (k < 3 ? .03 : 0)); c.stroke();
+        }
+      } },
+
+    { id: 'E', name: '데이터 레인', react: true, cost: 1,
+      desc: '가로 레인을 따라 짧은 빛줄기가 왼쪽에서 오른쪽으로 흘러갑니다. 트래픽이 몰리면 줄기가 많아지고 빨라집니다. 흐름 방향이 바로 읽힙니다.',
+      init(st) { st.sk = []; st.acc = 0; },
+      draw(c, st, t, dt) {
+        const lanes = Math.floor(st.H / 18);
+        c.strokeStyle = rgba([255, 255, 255], .022); c.lineWidth = 1; c.beginPath();
+        for (let i = 1; i < lanes; i++) { const y = i * 18 + .5; c.moveTo(0, y); c.lineTo(st.W, y); } c.stroke();
+        st.acc += dt * (2.5 + st.E * 26);
+        while (st.acc > 1) { st.acc--; st.sk.push({ y: (1 + Math.floor(Math.random() * (lanes - 1))) * 18 + .5, x: -20, len: 20 + Math.random() * 60, v: (110 + Math.random() * 200) * (1 + st.E) }); }
+        st.sk = st.sk.filter((s) => s.x - s.len < st.W);
+        for (const s of st.sk) {
+          s.x += s.v * dt;
+          const g = c.createLinearGradient(s.x - s.len, 0, s.x, 0); g.addColorStop(0, rgba(CY, 0)); g.addColorStop(1, rgba(CY, .32));
+          c.strokeStyle = g; c.lineWidth = 1.2; c.beginPath(); c.moveTo(s.x - s.len, s.y); c.lineTo(s.x, s.y); c.stroke();
+        }
+      } },
+
+    { id: 'F', name: '파티클 흐름장', react: true, cost: 2,
+      desc: '미세한 입자들이 왼쪽에서 허브로 모였다가 호스트 쪽으로 갈라져 흐릅니다. 트래픽이 들어오면 흐름이 빨라집니다. 가장 생동감 있지만 움직임이 많습니다.',
+      init(st) { st.ps = Array.from({ length: 170 }, () => spawnP(st, true)); },
+      draw(c, st, t, dt) {
+        const [hx, hy] = st.P(...HUB), sp = 26 + st.E * 80;
+        c.lineWidth = 1.1;
+        for (const p of st.ps) {
+          let ang;
+          if (p.x < hx) ang = Math.atan2(hy - p.y, hx - p.x) * .45 + Math.sin(p.y * .03 + t * .4) * .12;
+          else { const ty = st.P(HX, HOSTS[p.lane].y)[1]; ang = Math.atan2(ty - p.y, st.W - p.x + 60) * .9; }
+          const vx = Math.cos(ang) * sp * p.k, vy = Math.sin(ang) * sp * p.k;
+          const px = p.x, py = p.y; p.x += vx * dt; p.y += vy * dt;
+          const edge = Math.min(1, p.x / 60, (st.W - p.x) / 60);
+          c.strokeStyle = rgba(p.x < hx ? CY : SIG, .32 * Math.max(0, edge)); c.beginPath(); c.moveTo(px - vx * .18, py - vy * .18); c.lineTo(p.x, p.y); c.stroke();
+          if (p.x > st.W + 4) Object.assign(p, spawnP(st, false));
+        }
+      } },
+
+    { id: 'G', name: '플렉서스 메쉬', react: true, cost: 2,
+      desc: '떠다니는 점들이 가까워지면 가는 선으로 이어지는 네트워크 그물입니다. 패킷이 닿은 호스트 근처의 점들이 잠깐 빛납니다.',
+      init(st) { st.nd = Array.from({ length: 48 }, () => ({ x: Math.random() * st.W, y: Math.random() * st.H, vx: (Math.random() - .5) * 18, vy: (Math.random() - .5) * 14, f: 0 })); },
+      hit(st, kind, hi) { if (kind !== 'host') return; const [x, y] = st.P(HX, HOSTS[hi].y); for (const n of st.nd) if (Math.hypot(n.x - x, n.y - y) < 120) n.f = 1; },
+      draw(c, st, t, dt) {
+        const [hx, hy] = st.P(...HUB), L = 100;
+        for (const n of st.nd) { n.x += n.vx * dt; n.y += n.vy * dt; if (n.x < 0 || n.x > st.W) n.vx *= -1; if (n.y < 0 || n.y > st.H) n.vy *= -1; n.f *= Math.exp(-dt * 1.8); }
+        c.lineWidth = 1;
+        for (let i = 0; i < st.nd.length; i++) for (let j = i + 1; j < st.nd.length; j++) {
+          const a = st.nd[i], b = st.nd[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (d < L) { c.strokeStyle = rgba(a.f + b.f > .2 ? SIG : [200, 210, 225], (1 - d / L) * (.09 + (a.f + b.f) * .22)); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
+        }
+        for (const n of st.nd) { const near = Math.hypot(n.x - hx, n.y - hy) < 110; c.fillStyle = rgba(near || n.f > .1 ? SIG : [210, 220, 235], .22 + n.f * .6); c.beginPath(); c.arc(n.x, n.y, 1.5 + n.f * 1.5, 0, 7); c.fill(); }
+      } },
+
+    { id: 'H', name: '헥사 셀 점등', react: true, cost: 0,
+      desc: '희미한 육각 격자 위로, 패킷이 도착한 호스트 주변 칸과 지나온 길의 칸이 켜졌다가 서서히 꺼집니다. 평소에는 가끔 한 칸씩만 반짝입니다. 사건이 있을 때만 움직여 가장 조용합니다.',
+      init(st) {
+        st.cells = []; const r = 15, w = Math.sqrt(3) * r;
+        for (let row = 0, y = 0; y < st.H + r; row++, y += r * 1.5) for (let x = (row % 2) * w / 2; x < st.W + w; x += w) st.cells.push({ x, y, v: 0 });
+        st.r = r; st.amb = 0;
+      },
+      hit(st, kind, hi) {
+        const pt = kind === 'host' ? st.P(HX, HOSTS[hi].y) : st.P(...HUB), rad = kind === 'host' ? 36 : 26;
+        for (const cl of st.cells) { const d = Math.hypot(cl.x - pt[0], cl.y - pt[1]); if (d < rad) cl.v = Math.max(cl.v, 1 - d / (rad * 1.4)); }
+      },
+      draw(c, st, t, dt) {
+        st.amb -= dt; if (st.amb < 0) { st.amb = .45; const cl = st.cells[Math.floor(Math.random() * st.cells.length)]; cl.v = Math.max(cl.v, .35); }
+        for (const cl of st.cells) {
+          cl.v *= Math.exp(-dt * 1.3);
+          hex(c, cl.x, cl.y, st.r - 1.5);
+          c.lineWidth = 1; c.strokeStyle = rgba(cl.v > .02 ? SIG : [255, 255, 255], cl.v > .02 ? .05 + cl.v * .45 : .028); c.stroke();
+          if (cl.v > .02) { c.fillStyle = rgba(SIG, cl.v * .13); c.fill(); }
+        }
+        maskEllipse(c, st, .35);
+      } },
+
+    { id: 'I', name: '오실로스코프 파형', react: true, cost: 1,
+      desc: '사인파 세 겹이 가로로 천천히 흐릅니다. 트래픽이 들어오면 진폭이 튀었다가 가라앉아 신호가 잡힌 느낌을 줍니다.',
+      draw(c, st, t) {
+        const [, hy] = st.P(...HUB), A = (10 + st.E * 34) * st.s;
+        c.strokeStyle = rgba([255, 255, 255], .03); c.lineWidth = 1; c.beginPath(); c.moveTo(0, hy + .5); c.lineTo(st.W, hy + .5); c.stroke();
+        const W = [[SIG, .16, .018, 1.3, 0], [CY, .13, .011, -.9, 1.3], [VI, .10, .027, .6, 2.6]];
+        for (const [col, a, f, sp, ph] of W) {
+          c.beginPath();
+          for (let x = 0; x <= st.W; x += 4) { const env = Math.sin(Math.PI * x / st.W); const y = hy + Math.sin(x * f + t * sp + ph) * A * env * (1 + .3 * Math.sin(t * .7 + ph)); x ? c.lineTo(x, y) : c.moveTo(x, y); }
+          c.strokeStyle = rgba(col, a); c.lineWidth = 1.3; c.stroke();
+        }
+      } },
+
+    { id: 'J', name: '원근 그리드 바닥', react: false, cost: 2,
+      desc: '허브 높이를 지평선으로 둔 원근 격자 바닥이 천천히 다가옵니다. 깊이감은 가장 크지만 레트로 게임 느낌이 강합니다.',
+      draw(c, st, t) {
+        const [hx, hy] = st.P(...HUB), hz = hy + 14 * st.s, D = st.H - hz;
+        for (let i = -18; i <= 18; i++) {
+          const xb = hx + i * 70 * st.s, g = c.createLinearGradient(0, hz, 0, st.H);
+          g.addColorStop(0, rgba(SIG, 0)); g.addColorStop(1, rgba(SIG, .10));
+          c.strokeStyle = g; c.lineWidth = 1; c.beginPath(); c.moveTo(hx, hz); c.lineTo(xb, st.H); c.stroke();
+        }
+        const N = 9;
+        for (let k = 0; k < N; k++) {
+          const z = ((k + t * .3) % N) / N, y = hz + D * z * z;
+          c.strokeStyle = rgba(SIG, .015 + z * .10); c.beginPath(); c.moveTo(0, y + .5); c.lineTo(st.W, y + .5); c.stroke();
+        }
+      } },
+
+    { id: 'K', name: '성운 그라디언트', react: true, cost: 2,
+      desc: '연두·청록·보라 빛 덩어리 세 개가 허브 둘레를 아주 느리게 돌며 섞입니다. 트래픽이 들어오면 잠깐 짙어집니다. 앱 전체 배경 빛과 결이 같습니다.',
+      draw(c, st, t) {
+        const [hx, hy] = st.P(...HUB), k = 1 + st.E * .9;
+        const B = [[SIG, .085, .11, 0, 190], [CY, .07, -.08, 2.1, 170], [VI, .055, .06, 4.2, 150]];
+        for (const [col, a, w, ph, r] of B) {
+          const x = hx + Math.cos(t * w + ph) * 150 * st.s * 1.4, y = hy + Math.sin(t * w + ph) * 70 * st.s, R = r * st.s * 1.3;
+          const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, rgba(col, a * k)); g.addColorStop(1, rgba(col, 0));
+          c.fillStyle = g; c.fillRect(x - R, y - R, R * 2, R * 2);
+        }
+      } },
+  ];
+
+  function spawnP(st, anyX) {
+    return { x: anyX ? Math.random() * st.W : -Math.random() * 40, y: Math.random() * st.H, k: .6 + Math.random() * .8, lane: Math.floor(Math.random() * HOSTS.length) };
+  }
+  function hex(c, x, y, r) { c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; i ? c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)) : c.moveTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); }
+  function maskEllipse(c, st, floor = 0) {
+    c.save(); c.globalCompositeOperation = 'destination-in'; c.translate(st.W / 2, st.H / 2); c.scale(st.W / 2, st.H / 2);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, '#000'); g.addColorStop(1, `rgba(0,0,0,${floor})`);
+    c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
+  }
+
+  // ------------------------------------------------------------------ tiles
+  const grid = document.getElementById('grid');
+  const COST = ['가벼움', '보통', '무거움'];
+  const svgFg = () => {
+    const out = HOSTS.map((h) => { const p = outPath(h.y); return `M${p[0]} C${p[1]} ${p[2]} ${p[3]}`; });
+    return `<svg viewBox="0 0 680 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <path class="base" stroke-width="1.5" d="M118,125 L240,125"></path>
+      ${out.map((d) => `<path class="base" stroke-width="1.5" d="${d}"></path>`).join('')}
+      <path class="ov in" stroke-width="1.5" d="M118,125 L240,125"></path>
+      ${out.map((d) => `<path class="ov out" stroke-width="1.5" d="${d}"></path>`).join('')}
+      <rect class="node" x="8" y="102" width="110" height="46" rx="10"></rect>
+      <text class="b" x="21" y="122">Burp Suite</text><text x="21" y="138">실행 중 · 규칙 2</text>
+      <circle class="orb-ring" cx="266" cy="125" r="26"></circle><circle class="orb-ring r2" cx="266" cy="125" r="26"></circle>
+      <circle class="orb-spin" cx="266" cy="125" r="34"></circle><circle class="node" cx="266" cy="125" r="26"></circle><circle class="orb-core" cx="266" cy="125" r="9"></circle>
+      <text class="m" x="266" y="178" text-anchor="middle">impersonate-proxy</text>
+      <text x="266" y="194" text-anchor="middle" style="font-family:var(--mono);font-size:10.5px">:8090 · chrome</text>
+      ${HOSTS.map((h) => `<circle class="hdot" cx="${HX}" cy="${h.y}" r="4"></circle><text class="m" x="${HX + 12}" y="${h.y + 4}">${h.h}</text><text class="cnt" x="${HX + 12}" y="${h.y + 18}">${h.n} conn</text>`).join('')}
+    </svg>`;
+  };
+  const tiles = BG.map((bg) => {
+    const el = document.createElement('section'); el.className = 'tile';
+    el.innerHTML = `<div class="meta"><span class="id">${bg.id}</span><div><h2>${bg.name}${bg.now ? '<span class="chip now">현재</span>' : ''}
+      <span class="chip ${bg.react ? 're' : ''}">${bg.react ? '트래픽 반응' : bg.static ? '정적' : '상시 루프'}</span><span class="chip c${bg.cost}">부담 ${bg.static ? '없음' : COST[bg.cost]}</span></h2>
+      <p>${bg.desc}</p></div></div><div class="fr"><canvas class="bg"></canvas>${svgFg()}<canvas class="pk"></canvas></div>`;
+    grid.appendChild(el);
+    const fr = el.querySelector('.fr'), cv = el.querySelector('canvas.bg'), pk = el.querySelector('canvas.pk');
+    const st = { t: 0, E: 0, W: 1, H: 1, s: 1, ox: 0, oy: 0, P: (x, y) => [st.ox + x * st.s, st.oy + y * st.s] };
+    const T = { bg, el, fr, cv, pk, c: cv.getContext('2d'), pc: pk.getContext('2d'), st, dirty: true };
+    fr.addEventListener('click', () => { el.classList.toggle('big'); requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); });
+    return T;
+  });
+  function size(T) {
+    const r = T.fr.getBoundingClientRect(), d = devicePixelRatio || 1, st = T.st;
+    if (r.width === st.W && r.height === st.H) return;
+    st.W = r.width; st.H = r.height; st.s = Math.min(st.W / VB.w, st.H / VB.h); st.ox = (st.W - VB.w * st.s) / 2; st.oy = (st.H - VB.h * st.s) / 2;
+    for (const [cv, c] of [[T.cv, T.c], [T.pk, T.pc]]) { cv.width = Math.round(st.W * d); cv.height = Math.round(st.H * d); c.setTransform(d, 0, 0, d, 0, 0); }
+    T.bg.init && T.bg.init(st); T.dirty = true;
+  }
+  const ro = new ResizeObserver(() => tiles.forEach(size)); tiles.forEach((T) => ro.observe(T.fr));
+  tiles.forEach(size);
+
+  // ------------------------------------------------------------------ packets (shared by every tile)
+  let fps = 12, traffic = 1, running = true, packets = [], nextPk = 0, E = 0;
+  const RATE = [0, 2.6, 0.45];
+  const DUR = 1.25;
+  function emit(kind, hi) { E = Math.min(1, E + (kind === 'host' ? .22 : .12)); tiles.forEach((T) => T.bg.hit && T.bg.hit(T.st, kind, hi)); }
+  function stepPackets(t) {
+    if (running && traffic && t >= nextPk) {
+      packets.push({ t0: t, hi: Math.random() < .5 ? 0 : Math.floor(Math.random() * HOSTS.length), hub: false });
+      nextPk = t + RATE[traffic] * (.5 + Math.random());
+    }
+    packets = packets.filter((p) => {
+      const u = (t - p.t0) / DUR;
+      if (!p.hub && u >= A) { p.hub = true; emit('hub', p.hi); }
+      if (u >= 1) { emit('host', p.hi); return false; }
+      return true;
+    });
+  }
+  function drawPackets(T, t) {
+    const c = T.pc, st = T.st; c.clearRect(0, 0, st.W, st.H);
+    for (const p of packets) {
+      const u = Math.min(1, (t - p.t0) / DUR);
+      for (let k = 7; k >= 0; k--) {
+        const uu = u - k * .03; if (uu < 0) continue;
+        const [x, y] = st.P(...routePt(p.hi, uu)), a = (1 - k / 8);
+        c.fillStyle = rgbaRaw(CY, .85 * a * a); c.beginPath(); c.arc(x, y, (2.6 - k * .22) * st.s, 0, 7); c.fill();
+      }
+      const [x, y] = st.P(...routePt(p.hi, u)), g = c.createRadialGradient(x, y, 0, x, y, 9 * st.s);
+      g.addColorStop(0, rgbaRaw(CY, .45)); g.addColorStop(1, rgbaRaw(CY, 0)); c.fillStyle = g; c.beginPath(); c.arc(x, y, 9 * st.s, 0, 7); c.fill();
+    }
+  }
+
+  // ------------------------------------------------------------------ clock (capped like the app's ambient clock)
+  let last = performance.now(), acc = 0, clock = 0;
+  function frame(now) {
+    const raw = Math.min(.1, (now - last) / 1000); last = now; acc += raw;
+    if (acc >= 1 / fps - .002) {
+      const dt = acc; acc = 0; clock += dt;
+      stepPackets(clock);
+      E *= Math.exp(-dt * .9);
+      for (const T of tiles) {
+        const r = T.fr.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;   // off-screen tiles sleep
+        T.st.t = clock; T.st.E = running ? E : 0;
+        GAIN = T.bg.now ? 1 : G;
+        if (!T.bg.static || T.dirty) { T.c.clearRect(0, 0, T.st.W, T.st.H); T.bg.draw(T.c, T.st, clock, dt); T.dirty = false; }
+        drawPackets(T, clock);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ------------------------------------------------------------------ controls
+  const seg = (id, fn) => document.getElementById(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); fn(b.dataset.v);
+  });
+  seg('sFps', (v) => { fps = +v; });
+  seg('sGain', (v) => { G = +v; tiles.forEach((T) => { T.dirty = true; }); });
+  seg('sTr', (v) => { traffic = +v; nextPk = clock; });
+  seg('sSt', (v) => {
+    running = v === 'run'; document.body.classList.toggle('stopped', !running);
+    SIG = running ? [200, 245, 90] : [125, 133, 148]; if (!running) packets = [];
+    tiles.forEach((T) => { T.dirty = true; });
+  });
+})();
+</script>
+</body>
+</html>

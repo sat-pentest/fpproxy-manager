@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FpProxyManager — 목업 (motion)</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#07080B; --win:#0D0F13; --surf:#13161B; --surf2:#181C23; --sunk:#0A0C10;
+  --line:rgba(255,255,255,.06); --line2:rgba(255,255,255,.11);
+  --tx:#ECEEF3; --tx2:#C3C8D2; --mut:#8B93A3;
+  --lime:#C8F55A; --cyan:#5CD6FF; --amber:#FFB547; --coral:#FF6B6B;
+  --sig:var(--lime); --flow:var(--cyan);
+  --sans:'Pretendard Variable','Pretendard','Segoe UI Variable','Segoe UI','Malgun Gothic',sans-serif;
+  --mono:'JetBrains Mono','Cascadia Code',Consolas,'Pretendard Variable','Malgun Gothic',monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.3,1.5,.5,1);
+}
+[data-state=stopped]{--sig:#7D8594; --flow:var(--coral)}
+[data-state=foreign]{--sig:var(--amber); --flow:var(--amber)}
+[data-state=hash]{--sig:var(--amber)}
+[data-state=starting]{--sig:var(--cyan)}
+
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:13px;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:28px 24px 60px;display:flex;flex-direction:column;align-items:center;gap:18px;overflow-x:hidden}
+.mono{font-family:var(--mono);font-feature-settings:"zero" 1}
+button{font:inherit;color:inherit;cursor:pointer}
+
+/* ambient light behind the window — follows the state colour */
+.ambient{position:fixed;inset:-20% -10% auto;height:70vh;pointer-events:none;z-index:0;
+  background:radial-gradient(40% 50% at 50% 30%, color-mix(in oklab, var(--sig) 16%, transparent), transparent 70%);
+  transition:background 1.2s var(--ease); animation:breathe 7s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.6;transform:translateY(2%)}}
+
+/* demo controls (outside the app) */
+.demo{position:relative;z-index:1;width:min(1280px,100%);display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;color:var(--mut);font-size:12px}
+.demo .tag{padding:3px 9px;border-radius:999px;border:1px dashed var(--line2);letter-spacing:.04em}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--surf);border:1px solid var(--line)}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:7px;color:var(--mut);font-family:var(--mono);font-size:11.5px;letter-spacing:.03em;transition:background .25s,color .25s}
+.seg button[aria-pressed=true]{background:var(--surf2);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line2)}
+.switch{display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:var(--tx2);font-size:12px}
+.switch i{width:30px;height:18px;border-radius:999px;background:var(--surf2);border:1px solid var(--line2);position:relative;transition:background .25s}
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--mut);transition:transform .3s var(--spring),background .25s}
+.switch[aria-pressed=true] i{background:color-mix(in oklab,var(--lime) 25%,var(--surf2))}
+.switch[aria-pressed=true] i::after{transform:translateX(12px);background:var(--lime)}
+.rm-note{display:none;color:var(--amber)}
+.rm .rm-note{display:inline}
+
+/* window */
+.win{position:relative;z-index:1;width:min(1280px,100%);border-radius:16px;background:var(--win);border:1px solid var(--line2);
+  box-shadow:0 40px 120px -20px rgba(0,0,0,.7),0 0 0 1px rgba(0,0,0,.4);overflow:hidden}
+.titlebar{height:46px;display:flex;align-items:center;gap:12px;padding-left:16px;border-bottom:1px solid var(--line);background:linear-gradient(#101318,#0D0F13)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em}
+.brand svg{display:block}
+.brand .wave{stroke:var(--sig);transition:stroke .8s}
+.brand .wave path{stroke-dasharray:24;animation:wave 2.4s linear infinite}
+@keyframes wave{to{stroke-dashoffset:-48}}
+.brand small{font-weight:500;color:var(--mut);font-size:12px}
+.pill{margin:0 auto;display:inline-flex;align-items:center;gap:9px;padding:5px 13px 5px 10px;border-radius:999px;background:var(--surf);border:1px solid var(--line);font-size:12px;color:var(--tx2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sig);box-shadow:0 0 0 0 color-mix(in oklab,var(--sig) 60%,transparent);transition:background .6s;animation:ping 2s var(--ease) infinite}
+[data-state=stopped] .dot{animation:none}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in oklab,var(--sig) 55%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
+.caps{display:flex}
+.caps button{width:46px;height:46px;border:0;background:transparent;color:var(--mut);display:grid;place-items:center;transition:background .2s,color .2s}
+.caps button:hover{background:var(--surf2);color:var(--tx)}
+.caps button.x:hover{background:#C9353B;color:#fff}
+
+/* banner */
+.banner-wrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--ease)}
+.banner-wrap.on{grid-template-rows:1fr}
+.banner-wrap > div{overflow:hidden}
+.banner{margin:16px 22px 0;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px 12px 16px;border-radius:12px;
+  background:color-mix(in oklab,var(--bcol,var(--coral)) 9%,var(--surf));border:1px solid color-mix(in oklab,var(--bcol,var(--coral)) 40%,transparent);line-height:1.55}
+.banner p{margin:0;flex:1 1 520px;color:var(--tx2)}
+.banner b{color:var(--tx)}
+.banner svg{flex:none;color:var(--bcol,var(--coral))}
+
+/* grid */
+.body{padding:22px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:16px 18px;position:relative;min-width:0;
+  opacity:0;transform:translateY(14px) scale(.985);animation:enter .7s var(--ease) forwards;animation-delay:calc(var(--i,0) * 60ms)}
+@keyframes enter{to{opacity:1;transform:none}}
+.c8{grid-column:span 8}.c6{grid-column:span 6}.c4{grid-column:span 4}
+.hd{display:flex;align-items:center;gap:10px;margin-bottom:14px;min-height:20px}
+.hd h2{margin:0;font-size:12.5px;font-weight:600;color:var(--tx2);letter-spacing:.02em}
+.hd .sub{color:var(--mut);font-size:12px}
+.hd .sp{flex:1}
+.k{font-family:var(--mono);font-size:10.5px;color:var(--mut);letter-spacing:.08em}
+
+/* hero */
+.hero{display:flex;flex-direction:column;gap:6px}
+.status{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.status .big{font-family:var(--mono);font-weight:700;font-size:40px;line-height:1;letter-spacing:-.02em;color:var(--sig);transition:color .8s}
+.status .meta{display:flex;flex-direction:column;gap:3px;padding-bottom:3px;color:var(--mut);font-size:12px}
+.status .meta .mono{color:var(--tx2);font-size:12.5px}
+.ctrl{margin-left:auto;display:flex;gap:8px;align-self:center}
+.btn{height:36px;padding:0 16px;border-radius:10px;border:1px solid var(--line2);background:var(--surf2);color:var(--tx);font-weight:600;font-size:12.5px;
+  display:inline-flex;align-items:center;gap:8px;transition:transform .15s var(--spring),background .2s,opacity .3s,border-color .2s}
+.btn:hover{border-color:rgba(255,255,255,.22)}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:var(--lime);border-color:transparent;color:#0B0D07}
+.btn:disabled{opacity:.35;cursor:default;transform:none}
+.btn.sm{height:30px;padding:0 12px;font-size:12px;border-radius:8px;font-weight:500}
+
+/* flow viz */
+.flow{width:100%;height:auto;display:block;margin-top:6px}
+.flow .base{fill:none;stroke:rgba(255,255,255,.08);stroke-width:1.5}
+.flow .ov{fill:none;stroke:var(--flow);stroke-width:1.5;stroke-dasharray:2 10;stroke-linecap:round;opacity:.55;animation:march 1.1s linear infinite;transition:stroke .8s,opacity .6s}
+@keyframes march{to{stroke-dashoffset:-24}}
+[data-state=stopped] .flow .ov.out{opacity:0}
+[data-state=stopped] .flow .ov.in{animation-duration:2.6s}
+.flow .node{fill:var(--sunk);stroke:rgba(255,255,255,.14)}
+.flow text{font-family:var(--sans);font-size:11px;fill:var(--mut)}
+.flow text.m{font-family:var(--mono);font-size:11px;fill:var(--tx2)}
+.flow text.b{font-size:12.5px;font-weight:600;fill:var(--tx)}
+.orb-core{fill:var(--sig);transition:fill .8s}
+.orb-ring{fill:none;stroke:var(--sig);stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:ring 2.6s var(--ease) infinite;transition:stroke .8s}
+.orb-ring.r2{animation-delay:1.3s}
+@keyframes ring{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.3);opacity:0}}
+[data-state=stopped] .orb-ring{animation:none;opacity:0}
+[data-state=starting] .orb-ring{animation-duration:.9s}
+.orb-glow{fill:var(--sig);opacity:.16;filter:blur(10px);transition:fill .8s}
+.hdot{fill:var(--tx2);transform-box:fill-box;transform-origin:center}
+.pkt{filter:drop-shadow(0 0 4px currentColor)}
+.burst{fill:none;stroke-width:1.5;transform-box:fill-box;transform-origin:center}
+.ja4{font-family:var(--mono);font-size:10.5px}
+
+/* tiles */
+.tiles{grid-column:span 4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tile{padding:16px 18px}
+.tile.wide{grid-column:span 2}
+.tile .lab{color:var(--mut);font-size:12px;display:flex;align-items:center;gap:8px}
+.tile .num{display:inline-block;font-family:var(--mono);font-weight:700;font-size:32px;letter-spacing:-.02em;margin-top:8px;transform-origin:left bottom}
+.tile .num small{font-size:16px;color:var(--mut);font-weight:500;margin-left:2px}
+.spark{display:block;width:100%;height:58px;margin-top:8px}
+.spark .ln{fill:none;stroke:var(--cyan);stroke-width:1.6;stroke-linejoin:round}
+.spark .ln.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.4s var(--ease) .35s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.spark .ar{fill:url(#sg)}
+.spark .tip{fill:var(--cyan)}
+
+/* kv */
+.kv{display:grid;grid-template-columns:104px minmax(0,1fr);row-gap:10px;column-gap:14px;font-size:12.5px}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0;font-family:var(--mono);color:var(--tx2);overflow-wrap:anywhere;font-size:12px}
+.kv dd .ok{color:var(--lime)} .kv dd .bad{color:var(--coral)} .kv dd .warn{color:var(--amber)}
+.chk{display:inline-block;vertical-align:-2px;margin-left:6px}
+.chk path{stroke-dasharray:14;stroke-dashoffset:14;animation:draw .6s var(--ease) 1s forwards}
+.actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+
+/* rules */
+.rule{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;background:var(--sunk);border:1px solid var(--line);margin-bottom:8px;transition:border-color .6s}
+.rule .dst{font-family:var(--mono);font-size:12.5px;color:var(--tx)}
+.rule .arr{color:var(--mut);font-family:var(--mono);font-size:11.5px}
+.rule .sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11.5px;border:1px solid var(--line2);color:var(--mut);transition:color .6s,border-color .6s,background .6s}
+.chip.live{color:var(--lime);border-color:color-mix(in oklab,var(--lime) 35%,transparent);background:color-mix(in oklab,var(--lime) 7%,transparent)}
+.chip.dead{color:var(--coral);border-color:color-mix(in oklab,var(--coral) 40%,transparent);background:color-mix(in oklab,var(--coral) 8%,transparent)}
+.chip.amb{color:var(--amber);border-color:color-mix(in oklab,var(--amber) 40%,transparent)}
+.chip .d{width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.live .d{animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.rule.off{opacity:.55}
+.src{margin-top:12px;color:var(--mut);font-size:12px;line-height:1.7}
+
+/* log */
+.logbox{height:286px;border-radius:10px;background:var(--sunk);border:1px solid var(--line);padding:10px 4px 10px 14px;
+  display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;
+  -webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
+.lg{display:flex;gap:12px;font-family:var(--mono);font-size:12px;line-height:24px;white-space:nowrap;border-radius:6px;padding:0 8px;margin-left:-8px;animation:lineIn .45s var(--ease)}
+@keyframes lineIn{from{opacity:0;transform:translateY(8px);background:color-mix(in oklab,var(--cyan) 14%,transparent)}to{opacity:1;transform:none;background:transparent}}
+.lg .t{color:var(--mut)}
+.lg .g{width:38px;flex:none}
+.g.conn{color:var(--cyan)} .g.err{color:var(--coral)} .g.info{color:var(--mut)} .g.warn{color:var(--amber)} .g.mgr{color:var(--lime)}
+.lg .m{color:var(--tx2);overflow:hidden;text-overflow:ellipsis}
+.lg.e .m{color:var(--coral)}
+.filters{display:inline-flex;gap:4px;padding:3px;border-radius:9px;background:var(--sunk);border:1px solid var(--line)}
+.filters button{border:0;background:transparent;color:var(--mut);padding:4px 10px;border-radius:6px;font-size:12px;transition:background .2s,color .2s}
+.filters button[aria-pressed=true]{background:var(--surf2);color:var(--tx)}
+
+/* hosts */
+.host{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.host:last-child{border-bottom:0}
+.host .h{font-family:var(--mono);font-size:12px;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.host .n{font-family:var(--mono);font-size:12px;color:var(--tx2);text-align:right}
+.host .n em{font-style:normal;color:var(--coral);margin-left:8px}
+.bar{grid-column:1/-1;height:4px;border-radius:999px;background:rgba(255,255,255,.05);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in oklab,var(--cyan) 50%,transparent),var(--cyan));
+  transform-origin:left;transform:scaleX(0);transition:transform .8s var(--ease)}
+.host.flash .h{animation:hflash .9s var(--ease)}
+@keyframes hflash{0%{color:var(--cyan)}100%{color:var(--tx)}}
+
+/* status bar */
+.statusbar{display:flex;flex-wrap:wrap;gap:6px 22px;padding:10px 22px;border-top:1px solid var(--line);color:var(--mut);font-size:12px;background:#0B0D10}
+.statusbar .mono{font-size:11.5px}
+.statusbar .on{color:var(--lime)}
+.statusbar .sp{flex:1}
+
+/* toast */
+.toast{position:fixed;right:24px;bottom:24px;z-index:5;padding:12px 16px;border-radius:12px;background:var(--surf2);border:1px solid var(--line2);color:var(--tx2);
+  box-shadow:0 20px 50px rgba(0,0,0,.5);transform:translateY(20px);opacity:0;transition:transform .4s var(--spring),opacity .3s;pointer-events:none;max-width:360px;line-height:1.5}
+.toast.on{transform:none;opacity:1}
+
+.logbox > :first-child{margin-top:auto}
+
+/* embedded in a host window (compare.html / WebView2) */
+.embed body{padding:0;min-height:0;background:var(--win);display:block}
+.embed .demo,.embed .ambient{display:none}
+.embed .win{width:100%;border:0;border-radius:0;box-shadow:none}
+/* hardened = what the WebView2 build ships with */
+.hard{color-scheme:dark}
+.hard body{user-select:none;cursor:default}
+.hard .kv dd,.hard .logbox{user-select:text}
+.hard ::-webkit-scrollbar{width:8px;height:8px}
+.hard ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+.hard ::-webkit-scrollbar-thumb:hover{background-color:rgba(255,255,255,.24)}
+.hard ::-webkit-scrollbar-track{background:transparent}
+.hard :focus{outline:none}
+.hard :focus-visible{outline:2px solid color-mix(in oklab,var(--lime) 70%,transparent);outline-offset:2px}
+
+/* motion off */
+.no-motion *,.no-motion *::before,.no-motion *::after{animation-play-state:paused!important}
+.no-motion .card{animation:none;opacity:1;transform:none}
+
+@media (max-width: 1060px){
+  .c8,.c6,.c4,.tiles{grid-column:1/-1}
+  .ctrl{margin-left:0}
+}
+</style>
+</head>
+<body data-state="running">
+<div class="ambient" aria-hidden="true"></div>
+
+<div class="demo">
+  <span class="tag">목업 · 데이터는 시뮬레이션</span>
+  <span>상태 전환</span>
+  <div class="seg" role="group" aria-label="상태 전환">
+    <button data-st="running" aria-pressed="true">RUNNING</button>
+    <button data-st="stopped" aria-pressed="false">STOPPED</button>
+    <button data-st="foreign" aria-pressed="false">FOREIGN</button>
+    <button data-st="hash" aria-pressed="false">HASH ≠</button>
+  </div>
+  <button class="switch" id="motionSw" aria-pressed="true"><i></i>모션</button>
+  <span class="rm-note">시스템 '모션 줄이기' 감지(RDP) — 목업은 강제 재생 중</span>
+</div>
+
+<div class="win" role="application" aria-label="FpProxyManager 메인 창">
+  <div class="titlebar">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="20" height="20" rx="6" fill="#13161B" stroke="rgba(255,255,255,.14)"></rect>
+        <g class="wave" stroke-width="1.7" stroke-linecap="round"><path d="M4 11h3l2-4 3 8 2-4h4"></path></g>
+      </svg>
+      <span>fp·proxy</span><small>FpProxyManager · v0.1</small>
+    </div>
+    <span class="pill"><span class="dot"></span><span id="pillTxt">실행 중 · 127.0.0.1:8090</span></span>
+    <div class="caps">
+      <button aria-label="최소화"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8" stroke="currentColor" stroke-width="1.2"></path></svg></button>
+      <button aria-label="최대화"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"></rect></svg></button>
+      <button class="x" aria-label="트레이로 숨기기"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.2"></path></svg></button>
+    </div>
+  </div>
+
+  <div class="banner-wrap" id="bannerWrap"><div>
+    <div class="banner" id="banner">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5l8 14H2l8-14z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path><path d="M10 8v4M10 14.3v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>
+      <p id="bannerTxt"></p>
+      <button class="btn pri sm" id="bannerBtn"></button>
+    </div>
+  </div></div>
+
+  <div class="body">
+    <!-- HERO -->
+    <section class="card c8 hero" style="--i:0" aria-label="프록시 상태">
+      <div class="status">
+        <div>
+          <div class="k">STATUS</div>
+          <div class="big" id="bigStatus">RUNNING</div>
+        </div>
+        <div class="meta">
+          <span>listen <span class="mono">127.0.0.1:8090</span> · preset <span class="mono">chrome</span></span>
+          <span>uptime <span class="mono" id="uptime">00:41:07</span> · PID <span class="mono" id="pidTop">18432</span></span>
+        </div>
+        <div class="ctrl">
+          <button class="btn pri" id="bStart" disabled>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" fill="currentColor"></path></svg>Start</button>
+          <button class="btn" id="bStop">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="7" rx="1.5" fill="currentColor"></rect></svg>Stop</button>
+          <button class="btn" id="bRestart">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M11.5 7A4.5 4.5 0 1 1 9.8 3.4M11.5 2v2.6H8.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>Restart</button>
+        </div>
+      </div>
+
+      <svg class="flow" id="flow" viewBox="0 0 760 214" role="img" aria-label="Burp에서 impersonate-proxy를 거쳐 대상 호스트로 가는 트래픽 흐름">
+        <defs>
+          <radialGradient id="og"><stop offset="0" stop-color="#fff" stop-opacity=".9"></stop><stop offset="1" stop-color="#fff" stop-opacity="0"></stop></radialGradient>
+        </defs>
+        <g id="paths">
+          <path id="p0" class="base" d="M128,107 L296,107"></path>
+          <path id="p1" class="base" d="M364,107 C470,107 480,24 590,24"></path>
+          <path id="p2" class="base" d="M364,107 C470,107 480,65 590,65"></path>
+          <path id="p3" class="base" d="M364,107 C470,107 480,107 590,107"></path>
+          <path id="p4" class="base" d="M364,107 C470,107 480,148 590,148"></path>
+          <path id="p5" class="base" d="M364,107 C470,107 480,189 590,189"></path>
+        </g>
+        <g id="ovs"></g>
+
+        <!-- Burp node -->
+        <rect class="node" x="8" y="84" width="120" height="46" rx="10"></rect>
+        <text class="b" x="22" y="104">Burp Suite</text>
+        <text x="22" y="120">upstream 규칙 3</text>
+        <g id="errTag" opacity="0">
+          <rect x="8" y="140" width="168" height="24" rx="7" fill="rgba(255,107,107,.12)" stroke="rgba(255,107,107,.45)"></rect>
+          <text x="18" y="156" style="fill:#FF8E8E">에러 페이지 HTTP 200 반환</text>
+        </g>
+
+        <!-- proxy orb -->
+        <circle class="orb-glow" cx="330" cy="107" r="34"></circle>
+        <circle class="orb-ring" cx="330" cy="107" r="26"></circle>
+        <circle class="orb-ring r2" cx="330" cy="107" r="26"></circle>
+        <circle class="node" cx="330" cy="107" r="26"></circle>
+        <circle class="orb-core" cx="330" cy="107" r="9"></circle>
+        <text class="m" x="330" y="154" text-anchor="middle" id="orbName">impersonate-proxy</text>
+        <text x="330" y="170" text-anchor="middle" class="ja4" style="fill:#8B93A3">:8090</text>
+        <text x="330" y="60" text-anchor="middle" class="ja4" id="ja4" style="fill:#8B93A3">JA4 t13d1516h2 · Chrome</text>
+
+        <!-- hosts -->
+        <g id="hostNodes"></g>
+        <g id="pk"></g>
+      </svg>
+    </section>
+
+    <!-- TILES -->
+    <div class="tiles">
+      <section class="card tile wide" style="--i:1" aria-label="CONNECT">
+        <div class="lab"><span>CONNECT</span><span style="color:var(--mut);font-size:11.5px">· 기동 이후</span></div>
+        <span class="num" id="nConn">0</span>
+        <svg class="spark" id="spark" viewBox="0 0 300 58" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5CD6FF" stop-opacity=".22"></stop><stop offset="1" stop-color="#5CD6FF" stop-opacity="0"></stop></linearGradient></defs>
+          <path class="ar" id="spA"></path><path class="ln draw" id="spL"></path><circle class="tip" id="spT" r="2.6"></circle>
+        </svg>
+      </section>
+      <section class="card tile" style="--i:2" aria-label="오류">
+        <div class="lab"><span>오류</span><span class="k">h2 roundtrip</span></div>
+        <span class="num" id="nErr" style="color:var(--coral)">0</span>
+      </section>
+      <section class="card tile" style="--i:3" aria-label="h2 비율">
+        <div class="lab"><span>h2 비율</span></div>
+        <span class="num" id="nH2">0<small>%</small></span>
+      </section>
+    </div>
+
+    <!-- PROCESS -->
+    <section class="card c6" style="--i:4" aria-label="프로세스">
+      <div class="hd"><h2>프로세스</h2><span class="sub">판정 = 8090 소유 PID의 실행 경로 + SHA-256</span></div>
+      <dl class="kv">
+        <dt>PID</dt><dd id="kvPid">18432 · 기동 13:25:13</dd>
+        <dt>LISTEN</dt><dd>127.0.0.1:8090 <span style="color:var(--mut)">← pentest.yaml</span></dd>
+        <dt>실행 파일</dt><dd id="kvExe">D:\tools\fp-proxy\bin\impersonate-proxy.exe</dd>
+        <dt>SHA-256</dt><dd id="kvSha"></dd>
+        <dt>설정</dt><dd>run\imp\pentest.yaml · mgmt_listen ""</dd>
+        <dt>로그</dt><dd>run\imp\stderr.log · 상속 파일 핸들</dd>
+      </dl>
+      <div class="actions">
+        <button class="btn sm" data-toast="외부 에디터로 pentest.yaml 열기 · 저장 감지 시 '재시작 필요' 배지">yaml 열기</button>
+        <button class="btn sm" data-toast="탐색기로 fp-proxy 폴더 열기">폴더 열기</button>
+        <button class="btn sm" data-toast="새 SHA-256을 settings.json에 등록">해시 재등록</button>
+      </div>
+    </section>
+
+    <!-- RULES -->
+    <section class="card c6" style="--i:5" aria-label="Burp 업스트림 규칙">
+      <div class="hd"><h2>Burp 업스트림 규칙</h2><span class="sub">→ 127.0.0.1:8090</span><span class="sp"></span><span class="k">READ-ONLY</span></div>
+      <div id="rules"></div>
+      <div class="src">출처 <span class="mono">%AppData%\BurpSuite\UserConfig.json</span> · <span class="mono">user_options.connections.upstream_proxy.servers</span><br>Burp는 종료할 때 기록하므로, 실행 중 바꾼 규칙은 export 파일을 지정해 확인</div>
+    </section>
+
+    <!-- LOG -->
+    <section class="card c8" style="--i:6" aria-label="로그">
+      <div class="hd"><h2>로그</h2><span class="sub mono">stderr.log tail</span><span class="sp"></span>
+        <div class="filters" role="group" aria-label="로그 필터">
+          <button data-f="all" aria-pressed="true">전체</button>
+          <button data-f="conn" aria-pressed="false">CONNECT</button>
+          <button data-f="err" aria-pressed="false">오류</button>
+        </div>
+      </div>
+      <div class="logbox" id="log" aria-live="polite"></div>
+    </section>
+
+    <!-- HOSTS -->
+    <section class="card c4" style="--i:7" aria-label="호스트">
+      <div class="hd"><h2>호스트</h2><span class="sub">CONNECT 집계</span><span class="sp"></span><span class="k" id="hostCount">5 HOSTS</span></div>
+      <div id="hosts"></div>
+    </section>
+  </div>
+
+  <div class="statusbar">
+    <span class="mono">%LocalAppData%\FpProxyManager\settings.json</span>
+    <span>로그온 자동실행 <span class="on">ON</span></span>
+    <span>watchdog <span class="on">ON</span> · 5분에 3회</span>
+    <span>포트 확인 2s</span>
+    <span class="sp"></span>
+    <span>창 닫기 = 트레이로 숨김 · 프록시는 계속 실행</span>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const NS = 'http://www.w3.org/2000/svg';
+  const body = document.body;
+  const q = new URLSearchParams(location.search), root = document.documentElement;
+  if (q.has('embed')) root.classList.add('embed');
+  const raw = q.has('raw');
+  if (!raw) {
+    root.classList.add('hard');
+    // stand-ins for CoreWebView2Settings: AreDefaultContextMenusEnabled / IsZoomControlEnabled / AreBrowserAcceleratorKeysEnabled = false
+    addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+    addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'f5' || k === 'f12' || (e.ctrlKey && 'fprsu+-=0'.includes(k))) e.preventDefault();
+    });
+    addEventListener('dragstart', (e) => e.preventDefault());
+  }
+  const css = (v) => getComputedStyle(body).getPropertyValue(v).trim();
+
+  // ---------- data ----------
+  const REG = 'D:\\tools\\fp-proxy\\bin\\impersonate-proxy.exe';
+  const hosts = [
+    { h: 'www.example.com', n: 96, e: 0, w: 5, y: 24 },
+    { h: 'static.example.com', n: 71, e: 0, w: 4, y: 65 },
+    { h: 'api.example.com', n: 18, e: 0, w: 2, y: 107 },
+    { h: 'www.example.net', n: 22, e: 0, w: 2, y: 148 },
+    { h: 'api.example.net', n: 7, e: 3, w: 1.2, y: 189 },
+  ];
+  const rules = [
+    { d: '*.example.com', on: true },
+    { d: '*.example.net', on: true },
+    { d: '*.example.org', on: false },
+  ];
+  let conn = 214, err = 3, h2 = 97;
+  let state = 'running', motion = true, filter = 'all';
+  let startAt = Date.now() - (41 * 60 + 7) * 1000;
+  let pid = 18432;
+
+  // ---------- flow overlays + host nodes ----------
+  const ovs = $('#ovs');
+  $$('#paths path').forEach((p, i) => {
+    const o = p.cloneNode(); o.removeAttribute('id'); o.setAttribute('class', 'ov ' + (i === 0 ? 'in' : 'out'));
+    ovs.appendChild(o);
+  });
+  const hn = $('#hostNodes');
+  hosts.forEach((h, i) => {
+    const g = document.createElementNS(NS, 'g');
+    g.innerHTML = `<circle class="hdot" cx="594" cy="${h.y}" r="4"></circle><text class="m" x="606" y="${h.y + 4}">${h.h}</text>`;
+    hn.appendChild(g); h.dot = g.firstChild;
+  });
+  const P = $$('#paths path');
+
+  // ---------- count-up + bump ----------
+  const easeOut = (t) => 1 - Math.pow(1 - t, 4);
+  function countTo(el, to, dur = 1000, suffix = '') {
+    const from = 0, t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / dur);
+      el.firstChild.nodeValue = Math.round(from + (to - from) * easeOut(t)).toLocaleString();
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function setNum(el, v) {
+    el.firstChild.nodeValue = v.toLocaleString();
+    if (motion) el.animate([{ transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 480, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+  }
+
+  // ---------- sparkline ----------
+  const buckets = Array.from({ length: 32 }, (_, i) => 3 + Math.round(5 * Math.abs(Math.sin(i / 3.2)) + Math.random() * 4));
+  function drawSpark(first) {
+    const W = 300, H = 58, max = Math.max(10, ...buckets) * 1.15;
+    const pts = buckets.map((v, i) => [i * (W / (buckets.length - 1)), H - (v / max) * (H - 6) - 3]);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const l = $('#spL'); l.setAttribute('d', d);
+    $('#spA').setAttribute('d', d + ` L${W},${H} L0,${H} Z`);
+    const last = pts[pts.length - 1]; $('#spT').setAttribute('cx', last[0]); $('#spT').setAttribute('cy', last[1]);
+    if (first) l.style.setProperty('--len', Math.ceil(l.getTotalLength()));
+    else { l.classList.remove('draw'); l.style.strokeDasharray = 'none'; }
+  }
+
+  // ---------- hosts list ----------
+  const hostsEl = $('#hosts');
+  hosts.forEach((h) => {
+    const row = document.createElement('div'); row.className = 'host';
+    row.innerHTML = `<span class="h">${h.h}</span><span class="n"><span class="c">${h.n}</span><em>${h.e ? h.e + ' err' : ''}</em></span><div class="bar"><i></i></div>`;
+    hostsEl.appendChild(row); h.row = row;
+  });
+  function renderHosts() {
+    const max = Math.max(...hosts.map((h) => h.n));
+    hosts.forEach((h) => {
+      $('.c', h.row).textContent = h.n;
+      $('em', h.row).textContent = h.e ? h.e + ' err' : '';
+      $('.bar i', h.row).style.transform = `scaleX(${(h.n / max).toFixed(3)})`;
+    });
+  }
+
+  // ---------- rules ----------
+  function renderRules() {
+    const up = state === 'running' || state === 'hash' || state === 'starting';
+    $('#rules').innerHTML = rules.map((r) => {
+      let chip;
+      if (!r.on) chip = '<span class="chip">disabled</span>';
+      else if (state === 'foreign') chip = '<span class="chip amb"><span class="d"></span>미등록 exe 경유</span>';
+      else if (up) chip = '<span class="chip live"><span class="d"></span>경유 중</span>';
+      else chip = '<span class="chip dead"><span class="d"></span>대상 꺼짐</span>';
+      return `<div class="rule${r.on ? '' : ' off'}"><span class="dst">${r.d}</span><span class="arr">→ :8090</span><span class="sp"></span>${chip}</div>`;
+    }).join('');
+  }
+
+  // ---------- log ----------
+  const logEl = $('#log');
+  const clock = (d = new Date()) => d.toTimeString().slice(0, 8);
+  function addLog(kind, msg, t) {
+    const tag = { conn: 'CONN', err: 'ERR', info: 'INFO', warn: 'WARN', mgr: 'MGR' }[kind];
+    const div = document.createElement('div');
+    div.className = 'lg' + (kind === 'err' ? ' e' : '');
+    div.dataset.k = kind;
+    div.innerHTML = `<span class="t">${t || clock()}</span><span class="g ${kind}">${tag}</span><span class="m"></span>`;
+    div.lastChild.textContent = msg;
+    if (!motion) div.style.animation = 'none';
+    applyFilter(div);
+    logEl.appendChild(div);
+    const all = $$('.lg', logEl); if (all.length > 60) all[0].remove();
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function applyFilter(div) {
+    const k = div.dataset.k;
+    div.style.display = filter === 'all' || k === filter ? '' : 'none';
+  }
+  const ago = (sec) => clock(new Date(Date.now() - sec * 1000));
+  [[clock(new Date(startAt)), 'info', 'listening on 127.0.0.1:8090  preset=chrome'],
+   [ago(2165), 'conn', 'CONNECT www.example.com:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(2165), 'conn', 'CONNECT static.example.com:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(2162), 'conn', 'CONNECT www.example.net:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(2161), 'conn', 'CONNECT api.example.net:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(2158), 'err', 'h2 roundtrip(api.example.net): stream error: stream ID 7; INTERNAL_ERROR'],
+   [ago(535), 'conn', 'CONNECT www.example.com:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(256), 'err', 'h2 roundtrip(api.example.net): context canceled'],
+   [ago(47), 'conn', 'CONNECT api.example.com:443 proto=h2 preset=chrome upstream=direct'],
+  ].forEach(([t, k, m]) => addLog(k, m, t));
+  $$('.filters button').forEach((b) => b.addEventListener('click', () => {
+    filter = b.dataset.f;
+    $$('.filters button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    $$('.lg', logEl).forEach(applyFilter);
+  }));
+
+  // ---------- packets ----------
+  const pk = $('#pk');
+  function along(path, dur, color, onEnd) {
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('r', 3.2); c.setAttribute('class', 'pkt'); c.setAttribute('fill', color); c.style.color = color;
+    const p0 = path.getPointAtLength(0); c.setAttribute('cx', p0.x); c.setAttribute('cy', p0.y);
+    pk.appendChild(c);
+    const len = path.getTotalLength(), t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / dur);
+      const e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const p = path.getPointAtLength(len * e);
+      c.setAttribute('cx', p.x); c.setAttribute('cy', p.y);
+      if (t < 1) requestAnimationFrame(step); else { c.remove(); onEnd && onEnd(); }
+    };
+    requestAnimationFrame(step);
+  }
+  function burst(x, y, color, r = 8) {
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', r);
+    c.setAttribute('class', 'burst'); c.setAttribute('stroke', color);
+    pk.appendChild(c);
+    c.animate([{ transform: 'scale(.5)', opacity: .95 }, { transform: 'scale(2.8)', opacity: 0 }], { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)' }).onfinish = () => c.remove();
+  }
+  function flashErrTag() {
+    $('#errTag').animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: 1800, easing: 'ease-out' });
+  }
+
+  // ---------- simulation ----------
+  const pick = () => {
+    const tot = hosts.reduce((a, h) => a + h.w, 0); let r = Math.random() * tot;
+    return hosts.findIndex((h) => (r -= h.w) < 0);
+  };
+  function event() {
+    if (!motion || document.hidden) return;
+    const i = pick(), h = hosts[i];
+    if (state === 'stopped') {
+      along(P[0], 520, css('--coral'), () => { burst(330, 107, css('--coral'), 10); flashErrTag(); });
+      return;
+    }
+    if (state === 'starting') return;
+    const col = state === 'foreign' ? css('--amber') : css('--cyan');
+    along(P[0], 420, col, () => {
+      burst(330, 107, col, 9);
+      along(P[i + 1], 640, col, () => {
+        h.dot.animate([{ transform: 'scale(1)' }, { transform: 'scale(2.2)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+        burst(594, h.y, col, 5);
+        if (state === 'foreign') return;           // stderr.log isn't ours — nothing to count
+        const isErr = Math.random() < .06;
+        conn++; h.n++; buckets[buckets.length - 1]++;
+        setNum($('#nConn'), conn);
+        if (isErr) {
+          err++; h.e++; setNum($('#nErr'), err);
+          addLog('err', `h2 roundtrip(${h.h}): ${Math.random() < .5 ? 'context canceled' : 'stream error: stream ID ' + (2 * Math.floor(Math.random() * 40) + 1) + '; INTERNAL_ERROR'}`);
+        } else {
+          addLog('conn', `CONNECT ${h.h}:443 proto=${Math.random() < .97 ? 'h2' : 'http/1.1'} preset=chrome upstream=direct`);
+        }
+        h.row.classList.remove('flash'); void h.row.offsetWidth; h.row.classList.add('flash');
+        renderHosts();
+      });
+    });
+  }
+  (function loop() {
+    event();
+    const gap = state === 'stopped' ? 1800 + Math.random() * 1600 : 650 + Math.random() * 1300;
+    setTimeout(loop, gap);
+  })();
+  setInterval(() => { if (!motion) return; buckets.shift(); buckets.push(0); drawSpark(false); }, 4000);
+  setInterval(() => {
+    const up = state === 'running' || state === 'hash' || state === 'foreign';
+    const s = up ? Math.floor((Date.now() - startAt) / 1000) : 0;
+    $('#uptime').textContent = up ? [s / 3600, (s % 3600) / 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':') : '—';
+  }, 1000);
+
+  // ---------- state machine ----------
+  const S = {
+    running: { big: 'RUNNING', pill: '실행 중 · 127.0.0.1:8090', exe: REG, name: 'impersonate-proxy',
+      sha: '<span class="ok">87d01de4…c2a9</span><svg class="chk" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" stroke="#C8F55A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg> <span style="color:var(--mut)">등록값 일치</span>' },
+    stopped: { big: 'STOPPED', pill: '정지 · 8090 LISTEN 없음', exe: '(8090 LISTEN 없음)', name: 'impersonate-proxy',
+      sha: '<span style="color:var(--mut)">87d01de4…c2a9 · 마지막 확인값</span>',
+      banner: ['coral', '<b>Burp 업스트림 규칙 2건이 127.0.0.1:8090을 가리키는데 프록시가 꺼져 있습니다.</b> 해당 호스트는 Burp가 “Failed to connect” 에러 페이지를 HTTP 200으로 돌려주므로, 응답을 정상으로 오인하지 마세요.', '지금 기동'] },
+    foreign: { big: 'FOREIGN', pill: '미등록 프로세스가 8090 점유', exe: 'D:\\tools\\fp-proxy\\bin\\ja3proxy.exe', name: 'ja3proxy.exe',
+      sha: '<span class="warn">등록 exe 아님 · 비교 생략</span>',
+      banner: ['amber', '<b>8090을 등록되지 않은 exe(ja3proxy.exe · PID 20716)가 점유하고 있습니다.</b> 이 PID를 종료하고 등록 exe로 기동할지 확인한 뒤 진행합니다. 자동으로 죽이지 않습니다.', 'PID 20716 종료 후 기동'] },
+    hash: { big: 'HASH ≠', pill: '실행 중 · exe 해시 변경됨', exe: REG, name: 'impersonate-proxy',
+      sha: '<span class="bad">5b19e0aa…7f03</span> <span style="color:var(--mut)">≠ 등록값 87d01de4…</span>',
+      banner: ['amber', '<b>같은 경로의 exe 해시가 등록값과 다릅니다.</b> 패치 재빌드처럼 의도한 교체라면 새 해시로 다시 등록하고, 아니라면 exe 출처부터 확인하세요. 동작은 막지 않습니다.', '새 해시로 재등록'] },
+    starting: { big: 'STARTING', pill: '기동 중…', exe: REG, name: 'impersonate-proxy', sha: '<span style="color:var(--mut)">검증 중…</span>' },
+  };
+  function setState(st, opts = {}) {
+    const prev = state; state = st; body.dataset.state = st;
+    const s = S[st];
+    const big = $('#bigStatus');
+    big.textContent = s.big;
+    if (motion) big.animate([{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    $('#pillTxt').textContent = s.pill;
+    $('#kvExe').textContent = s.exe;
+    $('#kvSha').innerHTML = s.sha;
+    $('#orbName').textContent = s.name;
+    const pidTxt = st === 'stopped' ? '—' : st === 'foreign' ? '20716' : String(pid);
+    $('#pidTop').textContent = pidTxt;
+    $('#kvPid').textContent = st === 'stopped' ? '—' : st === 'foreign' ? '20716 · 외부 기동' : `${pid} · 기동 ${clock(new Date(startAt))}`;
+    $('#ja4').style.opacity = st === 'stopped' ? .25 : 1;
+    $('#bStart').disabled = st === 'running' || st === 'hash' || st === 'starting';
+    $('#bStop').disabled = st === 'stopped' || st === 'starting';
+    $('#bRestart').disabled = st === 'stopped' || st === 'starting' || st === 'foreign';
+    const bw = $('#bannerWrap');
+    if (s.banner) {
+      $('#banner').style.setProperty('--bcol', `var(--${s.banner[0]})`);
+      $('#bannerTxt').innerHTML = s.banner[1];
+      $('#bannerBtn').textContent = s.banner[2];
+      bw.classList.add('on');
+    } else bw.classList.remove('on');
+    $$('.seg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.st === (st === 'starting' ? 'running' : st)));
+    renderRules();
+    if (!opts.silent) {
+      if (st === 'stopped' && prev !== 'stopped') addLog('mgr', `사용자 Stop → PID ${pid} 종료 확인 · 8090 해제`);
+      if (st === 'foreign') addLog('warn', '8090 소유 PID 20716 = ja3proxy.exe — 등록 exe 아님, stderr.log 미갱신');
+      if (st === 'hash') addLog('warn', 'SHA-256 5b19e0aa…7f03 ≠ 등록값 87d01de4…c2a9');
+    }
+  }
+  function boot() {
+    if (state === 'foreign') addLog('mgr', 'PID 20716(ja3proxy.exe) 종료 확인');
+    setState('starting', { silent: true });
+    addLog('mgr', 'CreateProcess impersonate-proxy.exe -config pentest.yaml (cwd run\\imp)');
+    burst(330, 107, css('--cyan'), 14);
+    setTimeout(() => {
+      pid = 18000 + Math.floor(Math.random() * 6000); startAt = Date.now();
+      conn = 0; err = 0; setNum($('#nConn'), 0); setNum($('#nErr'), 0);
+      hosts.forEach((h) => { h.n = 0; h.e = 0; }); renderHosts();
+      addLog('info', 'listening on 127.0.0.1:8090  preset=chrome');
+      setState('running', { silent: true });
+      burst(330, 107, css('--lime'), 16);
+      toast('기동 완료 · 8090 LISTEN 확인 · 해시 일치');
+    }, 1100);
+  }
+
+  $('#bStart').addEventListener('click', boot);
+  $('#bRestart').addEventListener('click', () => { addLog('mgr', `Restart → PID ${pid} 종료`); boot(); });
+  $('#bStop').addEventListener('click', () => setState('stopped'));
+  $('#bannerBtn').addEventListener('click', () => {
+    if (state === 'hash') { setState('running', { silent: true }); addLog('mgr', '새 SHA-256 5b19e0aa…7f03 등록'); toast('해시 재등록 완료'); S.running.sha = S.running.sha.replace('87d01de4…c2a9', '5b19e0aa…7f03'); $('#kvSha').innerHTML = S.running.sha; }
+    else boot();
+  });
+  $$('.seg button').forEach((b) => b.addEventListener('click', () => {
+    const st = b.dataset.st;
+    if (st === 'running' && state !== 'running') { if (state === 'stopped' || state === 'foreign') boot(); else setState('running', { silent: true }); }
+    else if (st !== state) setState(st);
+  }));
+
+  addEventListener('message', (e) => {
+    const st = e.data && e.data.fpState; if (!st) return;
+    const b = $(`.seg button[data-st="${st}"]`); if (b) b.click();
+  });
+
+  // ---------- toast ----------
+  let tt;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+  $$('[data-toast]').forEach((b) => b.addEventListener('click', () => toast('목업 · ' + b.dataset.toast)));
+
+  // ---------- motion toggle / reduced-motion ----------
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) body.classList.add('rm');
+  $('#motionSw').addEventListener('click', (e) => {
+    motion = !motion; e.currentTarget.setAttribute('aria-pressed', motion);
+    document.documentElement.classList.toggle('no-motion', !motion);
+  });
+
+  // ---------- boot sequence ----------
+  setState('running', { silent: true });
+  drawSpark(true);
+  countTo($('#nConn'), conn, 1100);
+  countTo($('#nErr'), err, 900);
+  countTo($('#nH2'), h2, 1100);
+  requestAnimationFrame(() => setTimeout(renderHosts, 400));   // bars grow in after cards land
+})();
+</script>
+</body>
+</html>

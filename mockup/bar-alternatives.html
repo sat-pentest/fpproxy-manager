@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fp·proxy — 라우팅 막대 대체안</title>
+<style>
+@font-face{font-family:'Round KR';font-weight:400 500;src:url(../ui/fonts/NanumSquareRoundR.ttf) format('truetype');unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7A3,U+D7B0-D7FF}
+@font-face{font-family:'Round KR';font-weight:600 800;src:url(../ui/fonts/NanumSquareRoundB.ttf) format('truetype');unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7A3,U+D7B0-D7FF}
+@font-face{font-family:'Plex KR';font-weight:400;src:url(../ui/fonts/IBMPlexSansKR-Regular.ttf) format('truetype')}
+@font-face{font-family:'Plex KR';font-weight:500;src:url(../ui/fonts/IBMPlexSansKR-Medium.ttf) format('truetype')}
+@font-face{font-family:'Plex KR';font-weight:600 700;src:url(../ui/fonts/IBMPlexSansKR-SemiBold.ttf) format('truetype')}
+@font-face{font-family:'Plex Mono';font-weight:400;src:url(../ui/fonts/IBMPlexMono-Regular.ttf) format('truetype')}
+@font-face{font-family:'Plex Mono';font-weight:500;src:url(../ui/fonts/IBMPlexMono-Medium.ttf) format('truetype')}
+@font-face{font-family:'Plex Mono';font-weight:700;src:url(../ui/fonts/IBMPlexMono-Bold.ttf) format('truetype')}
+:root{
+  --bg:#0B0D11; --surf:#12151B; --surf2:#191D25; --sunk:#090B0E;
+  --line:rgba(255,255,255,.065); --line2:rgba(255,255,255,.12);
+  --tx:#ECEEF3; --tx2:#C3C8D2; --mut:#868E9E;
+  --lime:#C8F55A; --cyan:#5CD6FF; --amber:#FFB547; --coral:#FF6B6B; --violet:#A98BFF;
+  --sans:'Round KR','Plex KR','Segoe UI','Malgun Gothic',sans-serif;
+  --mono:'Plex Mono',Consolas,'Round KR','Plex KR','Malgun Gothic',monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.3,1.6,.5,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:13px;-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--mono)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:13px 28px;background:rgba(11,13,17,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .brand{font-family:var(--mono);font-weight:700}
+.top .sub{color:var(--mut)}
+.top .sp{flex:1}
+.btn{font:inherit;color:var(--tx2);background:var(--surf2);border:1px solid var(--line2);border-radius:9px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--mut)}
+.btn[aria-pressed=true]{color:var(--bg);background:var(--lime);border-color:var(--lime)}
+.rate{font-family:var(--mono);color:var(--mut);font-size:12px;min-width:90px;text-align:right}
+main{padding:22px 28px 70px;max-width:1520px;margin:0 auto}
+h1{font-size:22px;margin:4px 0 8px}
+.lead{color:var(--tx2);line-height:1.75;margin:0 0 20px;max-width:1040px}
+.lead b{color:var(--tx);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:16px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card.rec{border-color:color-mix(in oklab,var(--lime) 40%,transparent)}
+.card.old{opacity:.82}
+.ch{display:flex;align-items:center;gap:10px;padding:14px 16px 2px}
+.ch .L{font-family:var(--mono);color:var(--mut);font-size:12px;min-width:22px}
+.ch h3{margin:0;font-size:14.5px;font-weight:600}
+.badge{font-size:11px;padding:1px 8px;border-radius:999px;color:#0B0D11;background:var(--lime);font-weight:600}
+.badge.gray{background:var(--surf2);color:var(--mut);border:1px solid var(--line2);font-weight:400}
+.desc{color:var(--tx2);line-height:1.62;padding:6px 16px 12px;margin:0;min-height:64px}
+.panel{margin:0 12px;background:var(--sunk);border:1px solid var(--line);border-radius:11px;padding:6px 4px}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;padding:12px 16px 14px;color:var(--mut);font-size:11.5px;margin-top:auto}
+.meta b{color:var(--tx2);font-weight:500}
+.cost i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--line2);margin-right:3px;vertical-align:1px}
+.cost i.on{background:var(--amber)}
+.paused *,.paused *::before,.paused *::after{animation-play-state:paused !important}
+
+/* row = the app's routing row */
+.rt{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;column-gap:10px;align-items:center;padding:7px 10px 6px;border-radius:8px}
+.rt .pd{width:8px;height:8px;border-radius:50%;background:var(--mut);opacity:.45;transition:background .3s,opacity .3s}
+.rt.hot .pd{background:var(--cyan);opacity:1}
+.rt.bad .pd{background:var(--coral);opacity:1}
+.rt .h{font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid color-mix(in oklab,var(--cyan) 35%,transparent);color:var(--cyan);background:color-mix(in oklab,var(--cyan) 6%,transparent)}
+.rt .r{display:flex;gap:10px;align-items:center;justify-content:flex-end;min-width:104px;font-family:var(--mono);font-size:11.5px;color:var(--tx2)}
+.rt .r em{font-style:normal;color:var(--coral)}
+.rt .ago{color:var(--mut);font-family:var(--sans);font-size:11px;min-width:42px;text-align:right}
+.rt .viz{grid-column:2/-1;margin-top:7px;position:relative}
+
+/* base bar (same as app) */
+.bar{height:2px;border-radius:999px;background:rgba(255,255,255,.05);position:relative;overflow:hidden}
+.bar .fill{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,color-mix(in oklab,var(--cyan) 40%,transparent),var(--cyan));transform-origin:left;transform:scaleX(0);transition:transform .8s var(--ease)}
+.rt.bad .bar .fill{background:linear-gradient(90deg,color-mix(in oklab,var(--coral) 40%,transparent),var(--coral))}
+
+/* old shimmer, for comparison */
+.v-shim .fill{overflow:hidden}
+.v-shim .fill::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-120%);animation:shim 3.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes shim{0%,40%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+
+/* A pulse */
+.v-pulse .bar{overflow:visible}
+.cx{position:absolute;left:0;right:0;top:-3px;bottom:-3px;overflow:hidden;pointer-events:none}
+.pl{position:absolute;top:2px;left:0;height:4px;width:54px;border-radius:999px;opacity:0;pointer-events:none}
+.fl{position:absolute;top:50%;left:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;opacity:0;pointer-events:none}
+
+/* B afterglow */
+.v-glow .bar{height:3px;overflow:visible}
+.v-glow .fill{opacity:.34}
+.gl{position:absolute;inset:0;border-radius:999px;transform-origin:left;transform:scaleX(0);opacity:0;will-change:opacity;transition:transform .8s var(--ease)}
+
+/* C timeline */
+.tl{position:relative;height:13px;border-bottom:1px solid rgba(255,255,255,.08);overflow:hidden}
+.tl i{position:absolute;bottom:0;left:0;width:2px;height:7px;margin-left:-2px;border-radius:1px;background:var(--cyan);opacity:.85;transform-origin:bottom}
+.tl i.h1{background:var(--amber)}
+.tl i.e{background:var(--coral);height:12px}
+.tl i.new{animation:tkIn .55s var(--spring)}
+@keyframes tkIn{from{transform:scaleY(0);opacity:1;background:#fff}}
+.tl::after{content:"60초";position:absolute;left:0;top:0;font-family:var(--mono);font-size:9px;color:rgba(255,255,255,.22);line-height:1}
+
+/* D spring + delta */
+.v-spring .bar{height:3px;overflow:visible}
+.v-spring .fill{transition:transform .9s cubic-bezier(.3,1.7,.5,1)}
+.dl{position:absolute;inset:0;transform-origin:left;border-radius:999px;background:#fff;opacity:0}
+
+/* E protocol stack */
+.track{height:4px;border-radius:999px;background:rgba(255,255,255,.05);overflow:hidden}
+.stk{height:100%;display:flex;gap:1px;transform-origin:left;transform:scaleX(0);transition:transform .8s var(--ease)}
+.stk span{display:block;height:100%;flex:0 1 0;min-width:0;transition:flex-grow .6s var(--ease)}
+.stk .s2{background:var(--cyan)} .stk .s1{background:var(--amber)} .stk .se{background:var(--coral)}
+
+/* F LED dots */
+.dm{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:4px;transition:opacity .6s}
+.dm i{border-radius:1px;background:rgba(255,255,255,.07);transition:background .4s}
+.dm i.on{background:var(--cyan)}
+.dm i.on.err{background:var(--coral)}
+.rt.idle .dm{opacity:.4}
+
+/* G sparkline */
+.sk{display:block;width:100%;height:16px;overflow:visible}
+.sk .ln{fill:none;stroke:var(--cyan);stroke-width:1.3;stroke-linejoin:round}
+.sk .ar{fill:color-mix(in oklab,var(--cyan) 16%,transparent)}
+.rt.bad .sk .ln{stroke:var(--coral)} .rt.bad .sk .ar{fill:color-mix(in oklab,var(--coral) 16%,transparent)}
+
+/* H rate dashes */
+.ds{display:block;width:100%;height:4px;overflow:visible}
+.ds .bg{stroke:rgba(255,255,255,.05);stroke-width:2}
+.ds .fg{stroke:var(--cyan);stroke-width:2;stroke-dasharray:3 6;animation:dsh 1s linear infinite;animation-play-state:paused;opacity:.5;transition:opacity .4s}
+.rt.flowing .ds .fg{animation-play-state:running;opacity:1}
+.rt.bad .ds .fg{stroke:var(--coral)}
+@keyframes dsh{to{stroke-dashoffset:-9}}
+
+.box{margin-top:22px;border:1px solid color-mix(in oklab,var(--lime) 35%,transparent);background:color-mix(in oklab,var(--lime) 5%,var(--surf));border-radius:14px;padding:16px 20px;line-height:1.8;color:var(--tx2)}
+.box b{color:var(--tx)}
+.box ol{margin:6px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="brand">fp-proxy</span><span class="sub">라우팅 막대 · 쉬머 대체안 9종 · 같은 시뮬레이션 데이터</span>
+  <span class="sp"></span>
+  <span class="rate" id="rate"></span>
+  <button class="btn" id="bBurst">트래픽 폭주 ×20</button>
+  <button class="btn" id="bQuiet" aria-pressed="false">트래픽 멈춤</button>
+  <button class="btn" id="bPause" aria-pressed="false">모션 일시정지</button>
+</div>
+<main>
+  <h1>막대 쉬머를 무엇으로 바꿀까</h1>
+  <p class="lead">라우팅 막대는 <b>호스트별 점유율</b>(가장 많은 호스트 = 끝까지)을 보여줍니다. 쉬머는 트래픽과 상관없이 같은 박자로 흘러서 <b>움직임에 정보가 없었고</b>, 상시 애니메이션이라 RDP에서 매 프레임 비용이 들었습니다.
+  아래 안은 모두 <b>"움직임 = 사건"</b>을 원칙으로 잡았습니다. 실제 CONNECT가 들어올 때만 움직이고, 조용하면 멈춥니다(H만 예외). 각 패널은 앱 라우팅 행과 같은 크기이며, 상단 <b>트래픽 멈춤</b>을 켜면 조용할 때 어떻게 보이는지 확인할 수 있습니다.</p>
+  <div class="grid" id="grid"></div>
+  <div class="box">
+    <b>추천:</b> <b>A+B 조합(펄스 + 잔광)</b> — 상시 비용 0, "방금 갔다"(펄스)와 "최근에 활발하다"(밝기)가 막대 하나에서 바로 읽힙니다. 기존 막대 높이(2~3px) 그대로라 레이아웃 변경도 없습니다.
+    <ol>
+      <li>정보를 더 원하면 <b>E 프로토콜 스택</b>: 호스트별 h2 비율과 오류 비중이 같이 보여, h2 KPI가 떨어질 때 어느 호스트 때문인지 바로 짚을 수 있습니다.</li>
+      <li>리듬(몰림·간격)이 중요하면 <b>C 활동 틱 타임라인</b>. 행 높이가 10px쯤 늘어납니다.</li>
+      <li>H는 쉬머처럼 늘 움직이지만 속도에 의미가 있는 대안입니다. 대신 상시 비용이 들어 RDP에서는 비권장입니다.</li>
+    </ol>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const HOSTS = [
+    { h: 'www.example.com', w: 5, er: .02, h1: .04 },
+    { h: 'assets.example.com', w: 3, er: 0, h1: 0 },
+    { h: 'common.example.com', w: 1.4, er: 0, h1: .35 },
+    { h: 'api.example.net', w: .8, er: .25, h1: 0 },
+  ];
+  const S = new Map();
+  const SEED = [120, 64, 22, 6];
+  HOSTS.forEach((x, i) => {
+    const st = { h: x.h, n: SEED[i], e: i === 3 ? 4 : 0, h1: Math.round(SEED[i] * x.h1), last: 0, hits: [] };
+    const k = Math.round(x.w * 7);
+    for (let j = 0; j < k; j++) st.hits.push({ t: Date.now() - Math.random() * 280000, e: Math.random() < x.er, p: Math.random() < x.h1 ? 'h1' : 'h2' });
+    st.hits.sort((a, b) => a.t - b.t); st.last = st.hits.length ? st.hits[st.hits.length - 1].t : 0;
+    S.set(x.h, st);
+  });
+  const tot = (st) => st.n + st.e;
+  const agoText = (t) => { const a = Math.floor((Date.now() - t) / 1000); if (a < 5) return '방금'; if (a < 60) return a + '초 전'; return Math.floor(a / 60) + '분 전'; };
+
+  // ---------------------------------------------------------------- variants
+  const setFill = (r, sh) => { const f = $('.fill', r); if (f) f.style.transform = `scaleX(${sh.toFixed(3)})`; };
+  function pulse(r, m, ev) {
+    const bar = $('.bar', r), W = bar.clientWidth, x = Math.max(8, W * m.share);
+    const col = ev.e ? '#FFB0B0' : '#E8F9FF', glowc = ev.e ? 'rgba(255,107,107,.75)' : 'rgba(92,214,255,.75)';
+    const pl = $('.pl', r), fl = $('.fl', r);
+    pl.style.background = `linear-gradient(90deg,transparent,${col})`;
+    fl.style.background = `radial-gradient(circle,${col},${glowc} 40%,transparent 70%)`;
+    pl.animate([{ transform: 'translateX(-54px)', opacity: 0 }, { opacity: 1, offset: .15 }, { transform: `translateX(${x - 54}px)`, opacity: 1, offset: .82 }, { transform: `translateX(${x - 54}px)`, opacity: 0 }],
+      { duration: Math.min(900, 380 + x * 1.1), easing: 'cubic-bezier(.45,0,.2,1)' });
+    fl.animate([{ transform: `translateX(${x}px) scale(.2)`, opacity: 0 }, { transform: `translateX(${x}px) scale(.2)`, opacity: 0, offset: .55 }, { transform: `translateX(${x}px) scale(1.5)`, opacity: 1, offset: .7 }, { transform: `translateX(${x}px) scale(.5)`, opacity: 0 }],
+      { duration: Math.min(1250, 600 + x * 1.4), easing: 'ease-out' });
+  }
+  function glow(r, ev) {
+    const g = $('.gl', r);
+    g.style.background = ev.e ? 'linear-gradient(90deg,rgba(255,107,107,.5),#FFC4C4)' : 'linear-gradient(90deg,rgba(92,214,255,.5),#DFF7FF)';
+    g.style.boxShadow = ev.e ? '0 0 8px rgba(255,107,107,.8)' : '0 0 8px rgba(92,214,255,.8)';
+    g.style.transition = 'transform .8s var(--ease)'; g.style.opacity = 1; void g.offsetWidth;
+    g.style.transition = 'opacity 9s cubic-bezier(.1,.7,.3,1), transform .8s var(--ease)'; g.style.opacity = 0;
+  }
+  function addTick(r, ev, fresh) {
+    const tl = $('.tl', r), i = document.createElement('i');
+    i.dataset.t = ev.t; i.className = (ev.e ? 'e' : ev.p === 'h1' ? 'h1' : '') + (fresh ? ' new' : '');
+    tl.appendChild(i); placeTick(i, tl.clientWidth);
+  }
+  function placeTick(i, W) { const age = Date.now() - +i.dataset.t; if (age > 60000) { i.remove(); return; } i.style.translate = `${(W * (1 - age / 60000)).toFixed(1)}px 0`; }
+  const NB = 30, BK = 10000;
+  function bucketsOf(st) { const b = new Array(NB).fill(0), now = Date.now(); for (const h of st.hits) { const k = NB - 1 - Math.floor((now - h.t) / BK); if (k >= 0) b[k]++; } return b; }
+
+  const V = {
+    shim: { mk: () => '<div class="bar"><i class="fill"></i></div>', upd: (r, st, m) => setFill(r, m.share),
+            init: (r, st, i) => $('.fill', r).style.setProperty('--d', (i * .45) + 's') },
+    pulse: { mk: () => '<div class="bar"><i class="fill"></i><b class="cx"><b class="pl"></b></b><b class="fl"></b></div>', upd: (r, st, m) => setFill(r, m.share), hit: (r, st, ev, m) => pulse(r, m, ev) },
+    glow: { mk: () => '<div class="bar"><i class="fill"></i><i class="gl"></i></div>',
+            upd: (r, st, m) => { setFill(r, m.share); $('.gl', r).style.transform = `scaleX(${m.share.toFixed(3)})`; }, hit: (r, st, ev) => glow(r, ev) },
+    combo: { mk: () => '<div class="bar"><i class="fill"></i><i class="gl"></i><b class="cx"><b class="pl"></b></b><b class="fl"></b></div>',
+            upd: (r, st, m) => { setFill(r, m.share); $('.gl', r).style.transform = `scaleX(${m.share.toFixed(3)})`; }, hit: (r, st, ev, m) => { pulse(r, m, ev); glow(r, ev); } },
+    tl: { mk: () => '<div class="tl"></div>', init: (r, st) => st.hits.filter((h) => Date.now() - h.t < 60000).forEach((h) => addTick(r, h, false)),
+          hit: (r, st, ev) => addTick(r, ev, true), sec: (r) => { const tl = $('.tl', r), W = tl.clientWidth; $$('i', tl).forEach((i) => placeTick(i, W)); } },
+    spring: { mk: () => '<div class="bar"><i class="fill"></i><i class="dl"></i></div>', upd: (r, st, m) => setFill(r, m.share),
+              hit: (r, st, ev, m) => { const d = $('.dl', r), n = tot(st); d.style.background = ev.e ? '#FFC4C4' : '#fff';
+                d.style.transform = `translateX(${((n - 1) / m.max * 100).toFixed(2)}%) scaleX(${Math.max(1 / m.max, .018).toFixed(4)})`;
+                d.animate([{ opacity: 1 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: 1500, easing: 'ease-out' }); } },
+    stk: { mk: () => '<div class="track"><div class="stk"><span class="s2"></span><span class="s1"></span><span class="se"></span></div></div>',
+           upd: (r, st, m) => { $('.stk', r).style.transform = `scaleX(${m.share.toFixed(3)})`; const [a, b, c] = $$('.stk span', r); a.style.flexGrow = st.n - st.h1; b.style.flexGrow = st.h1; c.style.flexGrow = st.e; },
+           hit: (r, st, ev) => { const s = $(ev.e ? '.se' : ev.p === 'h1' ? '.s1' : '.s2', r); s.animate([{ opacity: .2 }, { opacity: 1 }], { duration: 600, easing: 'ease-out' }); } },
+    dot: { mk: () => '<div class="dm">' + '<i></i>'.repeat(24) + '</div>',
+           upd: (r, st, m) => { const lit = tot(st) ? Math.max(1, Math.round(m.share * 24)) : 0, ec = lit ? Math.round(st.e / tot(st) * lit) : 0; r._lit = lit;
+             $$('.dm i', r).forEach((c, i) => c.className = i < lit ? 'on' + (i >= lit - ec ? ' err' : '') : ''); },
+           hit: (r) => { const c = $$('.dm i', r)[Math.max(0, (r._lit || 1) - 1)]; c.animate([{ transform: 'scaleY(2.6)', background: '#fff' }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.3,1.5,.5,1)' }); } },
+    spk: { mk: () => '<svg class="sk" viewBox="0 0 300 16" preserveAspectRatio="none"><path class="ar"></path><path class="ln" vector-effect="non-scaling-stroke"></path></svg>',
+           upd: (r, st, m) => { const b = bucketsOf(st), pts = b.map((v, i) => [i * 300 / (NB - 1), 15 - v / m.bmax * 13]);
+             const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+             $('.ln', r).setAttribute('d', d); $('.ar', r).setAttribute('d', d + ' L300,16 L0,16 Z'); } },
+    dash: { mk: () => '<svg class="ds"><line class="bg" x1="0" y1="2" x2="100%" y2="2"></line><line class="fg" x1="0" y1="2" x2="0" y2="2"></line></svg>',
+            upd: (r, st, m) => $('.fg', r).setAttribute('x2', (m.share * 100).toFixed(1) + '%'),
+            sec: (r, st) => { const now = Date.now(), rate = st.hits.filter((h) => now - h.t < 60000).length, on = rate > 0 && now - st.last < 20000;
+              r.classList.toggle('flowing', on); const dur = Math.max(.3, 5 / Math.max(1, rate)).toFixed(2) + 's'; const fg = $('.fg', r); if (fg.style.animationDuration !== dur) fg.style.animationDuration = dur; } },
+  };
+
+  const CARDS = [
+    { L: '—', v: 'shim', cls: 'v-shim old', name: '기존 막대 쉬머', badge: ['제거됨 · 비교용', 'gray'], trig: '상시', rend: '컴포지터', cost: 1, info: '없음 (점유율 길이만)',
+      d: '빛 띠가 3.4초마다 막대를 훑음. 트래픽이 없어도 같은 박자로 움직여 "살아 있다" 말고는 전하는 게 없었음.' },
+    { L: 'A', v: 'pulse', cls: 'v-pulse', name: '히트 펄스', trig: '이벤트', rend: '컴포지터', cost: 1, info: '"방금 이 호스트로 나감" · 오류는 붉은 펄스',
+      d: '그 호스트로 CONNECT가 들어올 때만 빛 머리가 막대 끝까지 한 번 달리고 끝에서 톡 터짐. 조용하면 완전히 정지.' },
+    { L: 'B', v: 'glow', cls: 'v-glow', name: '잔광 감쇠', trig: '이벤트', rend: '컴포지터 (opacity)', cost: 1, info: '최근도 = 밝기 · 점유율 = 길이',
+      d: '히트 순간 막대가 환하게 켜졌다가 9초에 걸쳐 식음. 밝은 막대 = 지금 활발한 호스트라서 표를 훑기만 해도 보임.' },
+    { L: 'C', v: 'tl', cls: 'v-tl', name: '활동 틱 타임라인', trig: '이벤트 + 1초 스텝', rend: '컴포지터', cost: 1, info: '리듬 · 몰림 · 오류 시점 (최근 60초)',
+      d: '막대 대신 최근 60초 눈금자. CONNECT 1건 = 눈금 1개, 1초마다 한 칸씩 왼쪽으로 밀림. 오류는 길고 붉은 눈금, http/1.1은 주황.' },
+    { L: 'D', v: 'spring', cls: 'v-spring', name: '스프링 성장 + 증분 조각', trig: '이벤트', rend: '컴포지터', cost: 1, info: '증가 순간 · 점유율 변화',
+      d: '점유율이 바뀌면 막대가 살짝 넘쳤다 돌아오고(스프링), 방금 늘어난 1건만큼의 조각이 하얗게 붙었다 녹아듦.' },
+    { L: 'E', v: 'stk', cls: 'v-stk', name: '프로토콜 스택', trig: '이벤트', rend: '컴포지터', cost: 1, info: '호스트별 h2 / http1.1 / 오류 비중',
+      d: '막대를 h2(청록) · http/1.1(주황) · 오류(빨강) 구간으로 나눔. 히트한 구간만 깜빡임. h2 비율 KPI를 호스트별로 쪼갠 버전.' },
+    { L: 'F', v: 'dot', cls: 'v-dot', name: 'LED 도트 미터', trig: '이벤트', rend: '페인트 (아주 작음)', cost: 1, info: '점유율(칸 수) · 오류 비중 · 유휴',
+      d: '24칸 LED. 켜진 칸 수 = 점유율, 끝쪽 붉은 칸 = 오류 비중. 히트하면 마지막 칸이 튐. 30초 넘게 조용하면 줄 전체가 꺼진 듯 어두워짐.' },
+    { L: 'G', v: 'spk', cls: 'v-spk', name: '행별 스파크라인', trig: '이벤트 (+10초 롤)', rend: '페인트', cost: 1, info: '최근 5분 추세 · 호스트 간 비교(같은 세로 스케일)',
+      d: '최근 5분을 10초 칸으로 쪼갠 작은 영역 차트. CONNECT KPI 스파크라인을 호스트별로 쪼갠 버전.' },
+    { L: 'H', v: 'dash', cls: 'v-dash', name: '레이트 대시 흐름', trig: '상시 (트래픽 있을 때)', rend: '페인트', cost: 2, info: '처리 속도 · 유휴',
+      d: '점선이 흐르는 속도 = 최근 1분 처리량. 20초 넘게 조용하면 멈춤. 쉬머처럼 계속 움직이지만 속도에 의미가 있음.' },
+    { L: 'A+B', v: 'combo', cls: 'v-pulse v-glow rec', name: '펄스 + 잔광 조합', badge: ['추천'], trig: '이벤트', rend: '컴포지터', cost: 1, info: '방금 · 최근도 · 점유율 · 오류',
+      d: '히트 순간엔 펄스가 달리고, 그 뒤엔 잔광이 천천히 식음. 조용한 화면은 완전히 정지해서 상시 비용 0.' },
+  ];
+
+  const grid = $('#grid'), cards = [];
+  for (const c of CARDS) {
+    const el = document.createElement('section');
+    el.className = 'card ' + c.cls;
+    const badge = c.badge ? `<span class="badge ${c.badge[1] || ''}">${c.badge[0]}</span>` : '';
+    el.innerHTML = `<div class="ch"><span class="L">${c.L}</span><h3>${c.name}</h3>${badge}</div><p class="desc">${c.d}</p><div class="panel"></div>
+      <div class="meta"><span>트리거</span><b>${c.trig}</b><span>렌더</span><b>${c.rend}</b><span>RDP 비용</span><span class="cost">${[1, 2, 3].map((k) => `<i class="${k <= c.cost ? 'on' : ''}"></i>`).join('')}</span><span>담는 정보</span><b>${c.info}</b></div>`;
+    grid.appendChild(el);
+    const v = V[c.v], rows = new Map(), panel = $('.panel', el);
+    HOSTS.forEach((x, i) => {
+      const r = document.createElement('div'); r.className = 'rt';
+      r.innerHTML = `<span class="pd"></span><span class="h">${x.h}</span><span class="chip">관측</span><span class="r"></span><div class="viz">${v.mk()}</div>`;
+      panel.appendChild(r); rows.set(x.h, r);
+      if (v.init) v.init(r, S.get(x.h), i);
+    });
+    cards.push({ v, rows });
+  }
+
+  function metrics() {
+    const all = [...S.values()], max = Math.max(1, ...all.map(tot));
+    const bmax = Math.max(2, ...all.map((st) => Math.max(...bucketsOf(st)))) * 1.1;
+    return { max, bmax };
+  }
+  function renderAll() {
+    const g = metrics(), now = Date.now();
+    for (const { v, rows } of cards) for (const [h, r] of rows) {
+      const st = S.get(h), m = { share: tot(st) / g.max, max: g.max, bmax: g.bmax };
+      $('.r', r).innerHTML = `<span>${st.n}</span>${st.e ? `<em>${st.e} err</em>` : ''}<span class="ago">${st.last ? agoText(st.last) : ''}</span>`;
+      r.classList.toggle('hot', now - st.last < 6000);
+      r.classList.toggle('bad', st.e >= st.n);
+      r.classList.toggle('idle', now - st.last > 30000);
+      if (v.upd) v.upd(r, st, m);
+    }
+  }
+  function fire() {
+    const sum = HOSTS.reduce((a, x) => a + x.w, 0); let k = Math.random() * sum, x = HOSTS[0];
+    for (const y of HOSTS) { if ((k -= y.w) <= 0) { x = y; break; } }
+    const st = S.get(x.h), ev = { t: Date.now(), e: Math.random() < x.er, p: Math.random() < x.h1 ? 'h1' : 'h2' };
+    if (ev.e) st.e++; else { st.n++; if (ev.p === 'h1') st.h1++; }
+    st.hits.push(ev); st.last = ev.t; while (st.hits.length && Date.now() - st.hits[0].t > 300000) st.hits.shift();
+    renderAll();
+    const g = metrics();
+    for (const { v, rows } of cards) if (v.hit) v.hit(rows.get(x.h), st, ev, { share: tot(st) / g.max, max: g.max, bmax: g.bmax });
+  }
+  let quiet = false;
+  const loop = () => { if (!quiet && !document.hidden) fire(); setTimeout(loop, 300 + Math.random() * 1500); };
+  setInterval(() => {
+    for (const { v, rows } of cards) if (v.sec) for (const [h, r] of rows) v.sec(r, S.get(h));
+    renderAll();
+    const n = [...S.values()].reduce((a, st) => a + st.hits.filter((h) => Date.now() - h.t < 60000).length, 0);
+    $('#rate').textContent = n + ' CONNECT/분';
+  }, 1000);
+  $('#bBurst').onclick = () => { let i = 0; const iv = setInterval(() => { fire(); if (++i >= 20) clearInterval(iv); }, 70); };
+  $('#bQuiet').onclick = (e) => { quiet = !quiet; e.currentTarget.setAttribute('aria-pressed', quiet); };
+  $('#bPause').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); document.body.classList.toggle('paused', on); };
+  renderAll();
+  for (const { v, rows } of cards) if (v.sec) for (const [h, r] of rows) v.sec(r, S.get(h));
+  setTimeout(loop, 600);
+})();
+</script>
+</body>
+</html>

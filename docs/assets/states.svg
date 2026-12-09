@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 196" width="1200" height="196" role="img" aria-label="--status exit codes: 0 running, 1 stopped, 2 foreign, 3 hash, 4 config">
+  <defs><filter id="neb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="55"/></filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="dot" x="-250%" y="-250%" width="600%" height="600%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="card"><rect width="1200" height="196" rx="14"/></clipPath></defs>
+  <rect width="1200" height="196" rx="14" fill="#07080B"/>
+  <g clip-path="url(#card)"><g filter="url(#neb)">
+    <ellipse cx="216" cy="29" rx="324" ry="118" fill="#C8F55A" fill-opacity="0.12">
+      <animateTransform attributeName="transform" type="translate" values="0,0; 96,27; -36,16; 0,0" dur="26s" repeatCount="indefinite"/></ellipse>
+    <ellipse cx="984" cy="39" rx="288" ry="108" fill="#5CD6FF" fill-opacity="0.10">
+      <animateTransform attributeName="transform" type="translate" values="0,0; -84,29; 48,-10; 0,0" dur="31s" repeatCount="indefinite"/></ellipse>
+    <ellipse cx="720" cy="200" rx="336" ry="98" fill="#A98BFF" fill-opacity="0.09">
+      <animateTransform attributeName="transform" type="translate" values="0,0; 60,-24; -72,8; 0,0" dur="28s" repeatCount="indefinite"/></ellipse>
+  </g></g>
+  <text x="40" y="28" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11" letter-spacing="2.4" fill="#5CD6FF" fill-opacity=".9">FpProxyManager --status [--json]</text>
+  <g transform="translate(40,44)">
+    <rect width="208" height="112" rx="13" fill="#12151B" fill-opacity=".78" stroke="#ffffff" stroke-opacity=".07"/>
+    <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.001;0.02;0.180;0.200;1" dur="10.0s" repeatCount="indefinite"/>
+      <rect width="208" height="112" rx="13" fill="#C8F55A" fill-opacity=".07" stroke="#C8F55A" stroke-opacity=".55"/>
+      <circle cx="186" cy="22" r="10" fill="#C8F55A" opacity="0"><animate attributeName="r" values="4;14" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="1.6s" repeatCount="indefinite"/></circle>
+    </g>
+    <circle cx="186" cy="22" r="4" fill="#C8F55A"/>
+    <text x="18" y="27" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10" letter-spacing="1.6" fill="#868E9E">EXIT 0</text>
+    <text x="16" y="66" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="25" font-weight="700" letter-spacing="-.5" fill="#C8F55A">RUNNING</text>
+    <text x="18" y="92" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" fill="#C3C8D2">registered exe owns :8090</text>
+  </g><g transform="translate(264,44)">
+    <rect width="208" height="112" rx="13" fill="#12151B" fill-opacity=".78" stroke="#ffffff" stroke-opacity=".07"/>
+    <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.200;0.220;0.380;0.400;1" dur="10.0s" repeatCount="indefinite"/>
+      <rect width="208" height="112" rx="13" fill="#7D8594" fill-opacity=".07" stroke="#7D8594" stroke-opacity=".55"/>
+      <circle cx="186" cy="22" r="10" fill="#7D8594" opacity="0"><animate attributeName="r" values="4;14" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="1.6s" repeatCount="indefinite"/></circle>
+    </g>
+    <circle cx="186" cy="22" r="4" fill="#7D8594"/>
+    <text x="18" y="27" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10" letter-spacing="1.6" fill="#868E9E">EXIT 1</text>
+    <text x="16" y="66" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="25" font-weight="700" letter-spacing="-.5" fill="#7D8594">STOPPED</text>
+    <text x="18" y="92" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" fill="#C3C8D2">nothing listening</text>
+  </g><g transform="translate(488,44)">
+    <rect width="208" height="112" rx="13" fill="#12151B" fill-opacity=".78" stroke="#ffffff" stroke-opacity=".07"/>
+    <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.400;0.420;0.580;0.600;1" dur="10.0s" repeatCount="indefinite"/>
+      <rect width="208" height="112" rx="13" fill="#FFB547" fill-opacity=".07" stroke="#FFB547" stroke-opacity=".55"/>
+      <circle cx="186" cy="22" r="10" fill="#FFB547" opacity="0"><animate attributeName="r" values="4;14" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="1.6s" repeatCount="indefinite"/></circle>
+    </g>
+    <circle cx="186" cy="22" r="4" fill="#FFB547"/>
+    <text x="18" y="27" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10" letter-spacing="1.6" fill="#868E9E">EXIT 2</text>
+    <text x="16" y="66" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="25" font-weight="700" letter-spacing="-.5" fill="#FFB547">FOREIGN</text>
+    <text x="18" y="92" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" fill="#C3C8D2">another process owns the port</text>
+  </g><g transform="translate(712,44)">
+    <rect width="208" height="112" rx="13" fill="#12151B" fill-opacity=".78" stroke="#ffffff" stroke-opacity=".07"/>
+    <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.600;0.620;0.780;0.800;1" dur="10.0s" repeatCount="indefinite"/>
+      <rect width="208" height="112" rx="13" fill="#FFB547" fill-opacity=".07" stroke="#FFB547" stroke-opacity=".55"/>
+      <circle cx="186" cy="22" r="10" fill="#FFB547" opacity="0"><animate attributeName="r" values="4;14" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="1.6s" repeatCount="indefinite"/></circle>
+    </g>
+    <circle cx="186" cy="22" r="4" fill="#FFB547"/>
+    <text x="18" y="27" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10" letter-spacing="1.6" fill="#868E9E">EXIT 3</text>
+    <text x="16" y="66" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="25" font-weight="700" letter-spacing="-.5" fill="#FFB547">HASH</text>
+    <text x="18" y="92" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" fill="#C3C8D2">SHA-256 differs from TOFU</text>
+  </g><g transform="translate(936,44)">
+    <rect width="208" height="112" rx="13" fill="#12151B" fill-opacity=".78" stroke="#ffffff" stroke-opacity=".07"/>
+    <g opacity="0"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.800;0.820;0.980;1.000;1" dur="10.0s" repeatCount="indefinite"/>
+      <rect width="208" height="112" rx="13" fill="#FF6B6B" fill-opacity=".07" stroke="#FF6B6B" stroke-opacity=".55"/>
+      <circle cx="186" cy="22" r="10" fill="#FF6B6B" opacity="0"><animate attributeName="r" values="4;14" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="1.6s" repeatCount="indefinite"/></circle>
+    </g>
+    <circle cx="186" cy="22" r="4" fill="#FF6B6B"/>
+    <text x="18" y="27" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10" letter-spacing="1.6" fill="#868E9E">EXIT 4</text>
+    <text x="16" y="66" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="25" font-weight="700" letter-spacing="-.5" fill="#FF6B6B">CONFIG</text>
+    <text x="18" y="92" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" fill="#C3C8D2">fp-proxy folder not set</text>
+  </g>
+  <text x="40" y="180" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10.5" fill="#868E9E">state = PID owning 127.0.0.1:8090 → its exe path → SHA-256 (trust on first use) · stop only kills the registered path</text>
+  <rect x=".5" y=".5" width="1199" height="195" rx="14" fill="none" stroke="#ffffff" stroke-opacity=".08"/>
+</svg>

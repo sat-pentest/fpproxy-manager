@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>fp·proxy — 디자인 방향 · 모션 라이브러리</title>
+<style>
+@font-face{font-family:'Plex KR';font-weight:400;src:url(../ui/fonts/IBMPlexSansKR-Regular.ttf)}
+@font-face{font-family:'Plex KR';font-weight:500;src:url(../ui/fonts/IBMPlexSansKR-Medium.ttf)}
+@font-face{font-family:'Plex KR';font-weight:600 700;src:url(../ui/fonts/IBMPlexSansKR-SemiBold.ttf)}
+@font-face{font-family:'Plex Mono';font-weight:400;src:url(../ui/fonts/IBMPlexMono-Regular.ttf)}
+@font-face{font-family:'Plex Mono';font-weight:500;src:url(../ui/fonts/IBMPlexMono-Medium.ttf)}
+@font-face{font-family:'Plex Mono';font-weight:600;src:url(../ui/fonts/IBMPlexMono-SemiBold.ttf)}
+@font-face{font-family:'Plex Mono';font-weight:700;src:url(../ui/fonts/IBMPlexMono-Bold.ttf)}
+:root{--sans:'Plex KR','Segoe UI','Malgun Gothic',sans-serif;--mono:'Plex Mono',Consolas,'Plex KR',monospace;
+  --bg:#0A0B0E;--surf:#121419;--line:rgba(255,255,255,.08);--tx:#ECEEF3;--tx2:#B9BFCB;--mut:#7E8696;--lime:#C8F55A;--cyan:#5CD6FF;--amber:#FFB547;--coral:#FF6B6B;--violet:#A98BFF}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased}
+.mono{font-family:var(--mono)}
+button{font:inherit;color:inherit;cursor:pointer}
+.paused *,.paused *::before,.paused *::after{animation-play-state:paused !important}
+
+/* page chrome */
+.top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:18px;padding:14px 28px;background:rgba(10,11,14,.88);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+.top b{font-weight:600;font-size:15px}
+.top a{color:var(--tx2);text-decoration:none;font-size:13px;padding:6px 12px;border-radius:8px}
+.top a:hover{background:rgba(255,255,255,.06);color:var(--tx)}
+.top .sp{flex:1}
+.tbtn{border:1px solid var(--line);background:var(--surf);border-radius:9px;padding:7px 13px;font-size:12.5px;color:var(--tx2)}
+.tbtn[aria-pressed=true]{color:var(--lime);border-color:rgba(200,245,90,.4)}
+section.pg{padding:34px 28px 10px;max-width:1500px;margin:0 auto}
+section.pg > h1{font-size:22px;margin:0 0 6px;font-weight:600;letter-spacing:-.01em}
+section.pg > p.lead{margin:0 0 22px;color:var(--tx2);line-height:1.65;max-width:900px}
+.lead b{color:var(--tx)}
+
+/* design gallery */
+.gal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.dcard{background:var(--surf);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.dcard.wide{grid-column:1/-1}
+.dcard header{display:flex;align-items:baseline;gap:12px;padding:14px 18px 12px}
+.dcard header h2{margin:0;font-size:15px;font-weight:600}
+.dcard header .tag{font-family:var(--mono);font-size:11px;color:var(--mut);letter-spacing:.08em}
+.dcard header .sp{flex:1}
+.dcard header button{border:1px solid var(--line);background:transparent;border-radius:8px;padding:5px 11px;font-size:12px;color:var(--tx2)}
+.dcard header button:hover{color:var(--tx);border-color:rgba(255,255,255,.2)}
+.vp{position:relative;aspect-ratio:1120/740;overflow:hidden;background:#000;cursor:zoom-in}
+.frame{position:absolute;left:0;top:0;width:1120px;height:740px;transform-origin:0 0;transform:scale(var(--s,.5));overflow:hidden}
+.dcard .notes{padding:12px 18px 16px;color:var(--tx2);font-size:12.5px;line-height:1.7;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.notes dt{color:var(--mut)} .notes dd{margin:0}
+.modal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.8);display:none;place-items:center}
+.modal.on{display:grid}
+.modal .holder{position:relative;width:1120px;height:740px;transform-origin:center;border-radius:12px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.6)}
+.modal .x{position:fixed;top:18px;right:22px;border:1px solid rgba(255,255,255,.2);background:#15171c;border-radius:10px;padding:8px 14px}
+
+/* motion library */
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.mt{background:var(--surf);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.mt .stage{position:relative;height:178px;background:#07080B;overflow:hidden;display:grid;place-items:center;border-bottom:1px solid var(--line)}
+.mt .meta{padding:11px 14px 13px}
+.mt h3{margin:0 0 4px;font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:center}
+.mt h3 .now{font-size:10.5px;font-weight:500;color:var(--lime);border:1px solid rgba(200,245,90,.35);border-radius:999px;padding:1px 7px}
+.mt p{margin:0;color:var(--tx2);font-size:12px;line-height:1.6}
+.mt .chips{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;align-items:center}
+.chip{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut);font-family:var(--mono)}
+.chip.c{color:var(--lime);border-color:rgba(200,245,90,.3)} .chip.p{color:var(--amber);border-color:rgba(255,181,71,.35)} .chip.j{color:var(--cyan);border-color:rgba(92,214,255,.35)}
+.cost{display:inline-flex;gap:3px;margin-left:auto;align-items:center;font-size:10.5px;color:var(--mut)}
+.cost i{width:7px;height:7px;border-radius:50%;background:#2A2F38}
+.cost[data-v="1"] i:nth-child(-n+1),.cost[data-v="2"] i:nth-child(-n+2),.cost[data-v="3"] i:nth-child(-n+3){background:var(--amber)}
+.perf{margin:0 0 22px;padding:14px 16px;border-radius:12px;border:1px solid rgba(92,214,255,.25);background:rgba(92,214,255,.05);color:var(--tx2);font-size:12.5px;line-height:1.75}
+.perf b{color:var(--tx)}
+.perf code{font-family:var(--mono);font-size:11.5px;color:var(--cyan)}
+
+/* =====================================================================  A · PHOSPHOR (terminal CRT) */
+.dA{background:#030A05;color:#7CFF9B;font-family:var(--mono);font-size:13px}
+.dA .scan{position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.28) 2px 3px)}
+.dA .vig{position:absolute;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65));animation:aFlick 5s steps(1) infinite}
+@keyframes aFlick{0%,96%,100%{opacity:1}97%{opacity:.82}98%{opacity:1}99%{opacity:.9}}
+.dA .glowtxt{text-shadow:0 0 6px rgba(124,255,155,.55)}
+.dA .bar{height:34px;display:flex;align-items:center;gap:18px;padding:0 18px;border-bottom:1px solid rgba(124,255,155,.25);color:#4FD873}
+.dA .bar .st{color:#030A05;background:#7CFF9B;padding:1px 8px}
+.dA .bar .st.off{background:#FF6B6B}
+.dA .grid{display:grid;grid-template-columns:400px 1fr;grid-template-rows:300px 1fr;gap:0;height:calc(100% - 34px)}
+.dA .box{border-right:1px solid rgba(124,255,155,.2);border-bottom:1px solid rgba(124,255,155,.2);padding:14px 18px;position:relative;min-width:0;overflow:hidden}
+.dA .box > .t{position:absolute;top:-1px;left:14px;transform:translateY(-50%);background:#030A05;padding:0 6px;color:#4FD873;font-size:11px}
+.dA .big{font-size:44px;font-weight:700;letter-spacing:.04em;margin:10px 0 6px}
+.dA .k{display:grid;grid-template-columns:70px 1fr 60px;gap:6px 10px;margin-top:16px;font-size:12.5px}
+.dA .k .b{color:#2F7A45;letter-spacing:-1px;white-space:nowrap;overflow:hidden}
+.dA .k .b span{color:#7CFF9B}
+.dA canvas{display:block;width:100%;height:100%}
+.dA .osc{width:calc(100% - 316px)}
+.dA .log{grid-column:1/-1;font-size:12.5px;line-height:21px;border-right:0}
+.dA .log .l{white-space:nowrap;overflow:hidden}
+.dA .log .l .tm{color:#2F7A45}
+.dA .log .l.e{color:#FF8A8A}
+.dA .cur{display:inline-block;width:9px;height:15px;background:#7CFF9B;vertical-align:-2px;animation:aCaret 1s steps(1) infinite}
+@keyframes aCaret{50%{opacity:0}}
+.dA .hosts{position:absolute;right:18px;top:16px;width:300px;font-size:12px;line-height:20px}
+.dA .hosts .r{display:grid;grid-template-columns:1fr 38px;white-space:nowrap}
+.dA .hosts .r span:first-child{overflow:hidden;text-overflow:ellipsis}
+.dA .hosts .r.hit{background:rgba(124,255,155,.18)}
+
+/* =====================================================================  B · RADAR (tactical scope) */
+.dB{background:radial-gradient(circle at 50% 46%,#0E1A17,#060A09 70%);color:#CFE8DD;font-family:var(--sans)}
+.dB .hdr{height:48px;display:flex;align-items:center;gap:16px;padding:0 22px;border-bottom:1px solid rgba(120,255,200,.12);font-family:var(--mono);font-size:12px;color:#7FB8A4}
+.dB .hdr b{color:#E6FFF4;font-family:var(--sans);font-size:14px}
+.dB .hdr .live{color:#05140E;background:#5BFFC0;padding:2px 9px;border-radius:4px;font-weight:600}
+.dB .scope{position:absolute;left:50%;top:50%;width:470px;height:470px;transform:translate(-50%,-47%);border-radius:50%;
+  background:repeating-radial-gradient(circle,transparent 0 58px,rgba(91,255,192,.14) 58px 59px),
+             linear-gradient(transparent calc(50% - .5px),rgba(91,255,192,.12) 50%,transparent calc(50% + .5px)),
+             linear-gradient(90deg,transparent calc(50% - .5px),rgba(91,255,192,.12) 50%,transparent calc(50% + .5px));
+  border:1px solid rgba(91,255,192,.3);box-shadow:0 0 80px rgba(91,255,192,.08) inset}
+.dB .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(91,255,192,.35),rgba(91,255,192,.08) 40deg,transparent 70deg);animation:bSpin 4s linear infinite;-webkit-mask:radial-gradient(circle,#000 70%,transparent 71%)}
+@keyframes bSpin{to{transform:rotate(360deg)}}
+.dB .core{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;background:#5BFFC0;box-shadow:0 0 18px #5BFFC0}
+.dB .blip{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#5BFFC0;transition:left 1.2s ease,top 1.2s ease}
+.dB .blip::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid #5BFFC0;opacity:0}
+.dB .blip.hit::after{animation:bHit .9s ease-out}
+.dB .blip.err{background:#FF6B6B}
+@keyframes bHit{from{opacity:1;transform:scale(.5)}to{opacity:0;transform:scale(2.6)}}
+.dB .blip label{position:absolute;left:12px;top:-7px;font-family:var(--mono);font-size:10.5px;color:#9FD9C2;white-space:nowrap}
+.dB .side{position:absolute;top:70px;width:250px;display:flex;flex-direction:column;gap:12px}
+.dB .side.l{left:22px} .dB .side.r{right:22px}
+.dB .pn{border:1px solid rgba(91,255,192,.18);background:rgba(10,24,20,.7);border-radius:8px;padding:12px 14px}
+.dB .pn .t{font-family:var(--mono);font-size:10.5px;color:#5E9C86;letter-spacing:.12em;margin-bottom:6px}
+.dB .pn .v{font-family:var(--mono);font-size:30px;font-weight:600;color:#E6FFF4}
+.dB .pn .v small{font-size:13px;color:#7FB8A4}
+.dB .trk{font-family:var(--mono);font-size:11.5px;line-height:22px}
+.dB .trk .r{display:grid;grid-template-columns:52px 1fr 30px;color:#9FD9C2}
+.dB .trk .r span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dB .trk .r.hit{color:#5BFFC0}
+.dB .ticker{position:absolute;left:0;right:0;bottom:0;height:36px;border-top:1px solid rgba(91,255,192,.15);overflow:hidden;font-family:var(--mono);font-size:12px;color:#7FB8A4;display:flex;align-items:center}
+.dB .ticker .tr{white-space:nowrap;animation:bTick 40s linear infinite;padding-left:100%}
+@keyframes bTick{to{transform:translateX(-100%)}}
+.dB .cross{position:absolute;inset:0;pointer-events:none;background:
+  linear-gradient(#5BFFC0,#5BFFC0) 22px 60px/14px 1px no-repeat,linear-gradient(#5BFFC0,#5BFFC0) 22px 60px/1px 14px no-repeat,
+  linear-gradient(#5BFFC0,#5BFFC0) calc(100% - 22px) 60px/14px 1px no-repeat,linear-gradient(#5BFFC0,#5BFFC0) calc(100% - 22px) 60px/1px 14px no-repeat;opacity:.5}
+
+/* =====================================================================  C · PAPER (light Swiss) */
+.dC{background:#F2EFE8;color:#141414;font-family:var(--sans)}
+.dC .hdr{display:flex;align-items:center;gap:14px;height:56px;padding:0 34px;border-bottom:1.5px solid #141414}
+.dC .hdr b{font-size:16px;font-weight:700;letter-spacing:-.02em}
+.dC .hdr .pill{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px}
+.dC .hdr .pill i{width:9px;height:9px;border-radius:50%;background:#FF5A1F;animation:cPulse 2s ease-in-out infinite}
+@keyframes cPulse{50%{opacity:.25}}
+.dC .wrap{display:grid;grid-template-columns:420px 1fr;height:calc(100% - 56px)}
+.dC .lc{border-right:1.5px solid #141414;padding:28px 34px;display:flex;flex-direction:column;gap:20px}
+.dC .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:#6B675F}
+.dC .hero{font-size:112px;font-weight:700;line-height:.9;letter-spacing:-.05em;font-family:var(--mono)}
+.dC .sent{font-size:19px;line-height:1.45;font-weight:500;letter-spacing:-.01em}
+.dC .sent em{font-style:normal;background:linear-gradient(#FF5A1F,#FF5A1F) left bottom/var(--u,0%) 3px no-repeat;transition:background-size .6s ease}
+.dC .mini{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1.5px solid #141414;margin-top:auto}
+.dC .mini div{padding:14px 0 0}
+.dC .mini b{display:block;font-family:var(--mono);font-size:28px;font-weight:600}
+.dC .mini span{font-size:12px;color:#6B675F}
+.dC .rc{padding:28px 34px;display:grid;grid-template-rows:250px 1fr;gap:26px;min-width:0}
+.dC .chart{display:flex;align-items:flex-end;gap:5px;border-bottom:1.5px solid #141414;position:relative}
+.dC .chart i{flex:1;background:#141414;transform-origin:bottom;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.dC .chart i:last-child{background:#FF5A1F}
+.dC .tbl{display:grid;grid-template-columns:1fr 1fr;gap:0 34px;min-height:0}
+.dC .tbl h4{margin:0 0 8px;font-size:12px;font-family:var(--mono);letter-spacing:.12em;color:#6B675F;font-weight:500}
+.dC .row{display:grid;grid-template-columns:1fr 40px;align-items:center;padding:8px 0;border-bottom:1px solid #CFCAC0;font-size:13.5px;position:relative}
+.dC .row b{font-family:var(--mono);font-weight:500;text-align:right}
+.dC .row s{position:absolute;left:0;bottom:-1px;height:2px;background:#141414;text-decoration:none;transition:width .6s ease}
+.dC .row.hit span{color:#FF5A1F}
+.dC .lg{font-family:var(--mono);font-size:11.5px;line-height:21px;color:#3B3832;overflow:hidden}
+.dC .lg div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:cIn .5s ease}
+.dC .lg .e{color:#D2361B}
+@keyframes cIn{from{opacity:0;transform:translateY(-6px)}}
+
+/* =====================================================================  D · BLUEPRINT (schematic) */
+.dD{background:#0B2545;color:#D6E8FF;font-family:var(--mono);
+  background-image:linear-gradient(rgba(140,190,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(140,190,255,.09) 1px,transparent 1px),
+    linear-gradient(rgba(140,190,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(140,190,255,.045) 1px,transparent 1px);
+  background-size:80px 80px,80px 80px,16px 16px,16px 16px}
+.dD svg{position:absolute;inset:0;width:100%;height:100%}
+.dD .ln{fill:none;stroke:#BFDBFF;stroke-width:1.4}
+.dD .thin{fill:none;stroke:rgba(191,219,255,.55);stroke-width:1;stroke-dasharray:4 4}
+.dD .draw{stroke-dasharray:1200;stroke-dashoffset:1200;animation:dDraw 2.4s ease forwards}
+@keyframes dDraw{to{stroke-dashoffset:0}}
+.dD text{fill:#D6E8FF;font-family:var(--mono);font-size:12px}
+.dD text.s{font-size:10.5px;fill:#8FB4E6}
+.dD text.h{font-size:15px;font-weight:600;fill:#fff}
+.dD .dash{fill:#fff}
+.dD .tb{position:absolute;right:24px;bottom:22px;width:380px;border:1.4px solid #BFDBFF;display:grid;grid-template-columns:1fr 1fr;font-size:11px}
+.dD .tb div{border-right:1px solid rgba(191,219,255,.5);border-bottom:1px solid rgba(191,219,255,.5);padding:6px 9px}
+.dD .tb div:nth-child(2n){border-right:0}
+.dD .tb span{display:block;color:#8FB4E6;font-size:9.5px;letter-spacing:.12em}
+.dD .tb b{font-size:13px;font-weight:600;color:#fff}
+.dD .notes2{position:absolute;left:24px;bottom:22px;width:600px;font-size:11.5px;line-height:20px;color:#BFD6F5}
+.dD .notes2 .h{color:#fff;letter-spacing:.14em;margin-bottom:4px}
+.dD .notes2 div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dD .stamp{position:absolute;right:40px;top:30px;border:2px solid #FFB547;color:#FFB547;padding:6px 14px;font-size:16px;font-weight:700;letter-spacing:.2em;transform:rotate(-6deg);opacity:.9}
+.dD .stamp.off{border-color:#FF6B6B;color:#FF6B6B}
+
+/* =====================================================================  E · ORBIT (glass / spatial) */
+.dE{background:radial-gradient(ellipse at 30% 50%,#1A1340 0%,#0B0A1A 55%,#050409 100%);color:#EEEAFF;font-family:var(--sans)}
+.dE .stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20% 30%,#fff8,transparent),radial-gradient(1px 1px at 70% 20%,#fff6,transparent),radial-gradient(1px 1px at 40% 80%,#fff5,transparent),radial-gradient(1.5px 1.5px at 85% 65%,#fff7,transparent),radial-gradient(1px 1px at 10% 70%,#fff5,transparent),radial-gradient(1px 1px at 55% 45%,#fff4,transparent);animation:eTw 6s ease-in-out infinite alternate}
+@keyframes eTw{to{opacity:.4}}
+.dE .sys{position:absolute;left:400px;top:400px}
+.dE .planet{position:absolute;width:120px;height:120px;margin:-60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#E7FF9E,#9BD43A 45%,#3E6A12 100%);box-shadow:0 0 60px rgba(200,245,90,.45),0 0 140px rgba(200,245,90,.2)}
+.dE .planet::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px solid rgba(200,245,90,.35);animation:eRing 3s ease-out infinite}
+@keyframes eRing{from{transform:scale(.9);opacity:.8}to{transform:scale(1.5);opacity:0}}
+.dE .orbit{position:absolute;border:1px solid rgba(169,139,255,.18);border-radius:50%;transform:rotateX(64deg)}
+.dE .rot{position:absolute;left:0;top:0;width:0;height:0;animation:eSpin linear infinite}
+@keyframes eSpin{to{transform:rotate(360deg)}}
+.dE .sat{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#C9B8FF;box-shadow:0 0 12px #A98BFF}
+.dE .sat.hit{animation:eHit .8s ease-out}
+@keyframes eHit{0%{box-shadow:0 0 0 0 rgba(92,214,255,.9),0 0 12px #5CD6FF;background:#5CD6FF}100%{box-shadow:0 0 0 18px rgba(92,214,255,0),0 0 12px #A98BFF}}
+.dE .sat .cr{position:absolute;left:6px;top:6px;width:0;height:0;animation:eSpinR linear infinite}
+@keyframes eSpinR{to{transform:rotate(-360deg)}}
+.dE .sat .un{position:absolute;transform:scaleY(2.2727)}
+.dE .sat label{position:absolute;left:10px;top:-7px;font-family:var(--mono);font-size:10.5px;color:#CFC4FF;white-space:nowrap}
+.dE .glass{position:absolute;border-radius:18px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.12);box-shadow:0 20px 60px rgba(0,0,0,.35);backdrop-filter:blur(14px)}
+.dE .g1{left:28px;top:28px;padding:18px 22px;width:300px}
+.dE .g1 .s{font-size:12px;color:#A99FD6} .dE .g1 .v{font-size:38px;font-weight:600;letter-spacing:-.02em;margin-top:4px;background:linear-gradient(90deg,#E7FF9E,#C8F55A);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.dE .g2{right:28px;top:28px;width:370px;padding:18px 20px}
+.dE .g3{right:28px;bottom:28px;width:370px;height:300px;padding:16px 20px;overflow:hidden}
+.dE .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dE .kp div{background:rgba(255,255,255,.05);border-radius:12px;padding:10px 12px}
+.dE .kp b{display:block;font-family:var(--mono);font-size:22px;font-weight:600}
+.dE .kp span{font-size:11px;color:#A99FD6}
+.dE .ttl{font-size:12px;color:#A99FD6;margin-bottom:10px;letter-spacing:.04em}
+.dE .lr{font-family:var(--mono);font-size:11.5px;line-height:22px;color:#D9D2FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:cIn .5s ease}
+.dE .lr .e{color:#FF8A8A}
+
+/* =====================================================================  motion demos */
+/* 1 comet */ .m-comet svg{width:280px;height:140px;overflow:visible}
+/* 2 radar */ .m-radar .scope{width:150px;height:150px;border-radius:50%;position:relative;border:1px solid rgba(91,255,192,.35);background:repeating-radial-gradient(circle,transparent 0 24px,rgba(91,255,192,.15) 24px 25px)}
+.m-radar .sw{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(91,255,192,.45),transparent 60deg);animation:bSpin 3s linear infinite}
+.m-radar .bp{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#5BFFC0;opacity:0;animation:mBlip 3s linear infinite}
+@keyframes mBlip{0%{opacity:0}2%{opacity:1;box-shadow:0 0 10px #5BFFC0}40%{opacity:.15}100%{opacity:0}}
+/* 4 odometer */ .m-odo .od{display:flex;font-family:var(--mono);font-size:54px;font-weight:700;height:64px;overflow:hidden;color:var(--lime)}
+.m-odo .od span{display:flex;flex-direction:column;transition:transform .7s cubic-bezier(.2,.9,.2,1)}
+.m-odo .od span i{font-style:normal;height:64px;line-height:64px}
+/* 5 scramble */ .m-scr .t{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--cyan);letter-spacing:.04em}
+/* 6 ekg */ .m-ekg path{fill:none;stroke:var(--coral);stroke-width:2;stroke-dasharray:420;animation:mEkg 1.6s linear infinite}
+@keyframes mEkg{from{stroke-dashoffset:420}to{stroke-dashoffset:-420}}
+/* 7 orbit */ .m-orb .c{position:relative;width:16px;height:16px;border-radius:50%;background:var(--lime);box-shadow:0 0 18px var(--lime)}
+.m-orb .o{position:absolute;left:50%;top:50%;border:1px solid rgba(169,139,255,.25);border-radius:50%;transform:translate(-50%,-50%)}
+.m-orb .o i{position:absolute;left:50%;top:0;width:8px;height:8px;margin:-4px;border-radius:50%;background:#C9B8FF}
+.m-orb .o{animation:mOrb linear infinite}
+@keyframes mOrb{to{transform:translate(-50%,-50%) rotate(360deg)}}
+/* 8 border trace */ @property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+.m-trace .card{width:220px;height:110px;border-radius:14px;position:relative;display:grid;place-items:center;font-family:var(--mono);color:var(--tx2);background:#101218}
+.m-trace .card::before{content:"";position:absolute;inset:-1.5px;border-radius:15.5px;z-index:-1;background:conic-gradient(from var(--ang),transparent 0 70%,var(--lime) 85%,transparent 100%);animation:mAng 3s linear infinite}
+@keyframes mAng{to{--ang:360deg}}
+.m-trace .wrapz{position:relative;z-index:0}
+/* 9 liquid */ .m-liq .g{width:120px;height:120px;border-radius:50%;border:2px solid rgba(169,139,255,.5);position:relative;overflow:hidden;display:grid;place-items:center}
+.m-liq .w{position:absolute;left:-50%;width:200%;height:200%;top:var(--lv,40%);border-radius:42%;background:rgba(169,139,255,.45);animation:bSpin 6s linear infinite}
+.m-liq .w.b{border-radius:38%;background:rgba(169,139,255,.25);animation-duration:9s}
+.m-liq b{position:relative;font-family:var(--mono);font-size:24px}
+/* 10 ripple */ .m-rip .grid{display:grid;grid-template-columns:repeat(8,22px);gap:8px}
+.m-rip .grid i{width:22px;height:22px;border-radius:6px;background:#1B1F27;position:relative}
+.m-rip .grid i.h{animation:mRip 1s ease-out}
+@keyframes mRip{0%{background:var(--cyan);box-shadow:0 0 0 0 rgba(92,214,255,.7)}100%{background:#1B1F27;box-shadow:0 0 0 12px rgba(92,214,255,0)}}
+/* 11 glitch */ .m-gl .t{font-family:var(--mono);font-size:40px;font-weight:700;color:var(--lime);position:relative}
+.m-gl .t.g{animation:mGl .45s steps(2) 1}
+.m-gl .t.g::before,.m-gl .t.g::after{content:attr(data-t);position:absolute;inset:0}
+.m-gl .t.g::before{color:#FF3B6B;transform:translate(-3px,1px);clip-path:inset(10% 0 55% 0);mix-blend-mode:screen}
+.m-gl .t.g::after{color:#3BD6FF;transform:translate(3px,-1px);clip-path:inset(55% 0 10% 0);mix-blend-mode:screen}
+@keyframes mGl{0%{transform:skewX(8deg)}50%{transform:skewX(-6deg) translateX(2px)}100%{transform:none}}
+/* 12 typewriter */ .m-type .t{font-family:var(--mono);font-size:12px;color:var(--tx2);width:290px;line-height:20px;height:120px;overflow:hidden}
+.m-type .t > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-type .t b{color:var(--cyan);font-weight:500}
+/* 14 stagger */ .m-stg .ls{width:240px}
+.m-stg .ls div{height:16px;border-radius:5px;background:#1C2029;margin:6px 0;opacity:0;transform:translateX(-14px)}
+.m-stg .ls.go div{animation:mStg .5s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes mStg{to{opacity:1;transform:none}}
+/* 15 breathe */ .m-br .o{width:70px;height:70px;border-radius:50%;background:radial-gradient(circle,var(--lime),#5C7F1C);animation:mBr 3.2s ease-in-out infinite}
+.m-br .o2{position:absolute;width:70px;height:70px;border-radius:50%;border:1px solid var(--lime);animation:ring2 2.6s ease-out infinite}
+@keyframes mBr{50%{transform:scale(1.14);box-shadow:0 0 40px rgba(200,245,90,.5)}}
+@keyframes ring2{from{transform:scale(1);opacity:.7}to{transform:scale(2.2);opacity:0}}
+/* 16 heat */ .m-heat .hm{display:grid;grid-template-columns:repeat(20,11px);gap:3px}
+.m-heat .hm i{width:11px;height:11px;border-radius:2px;background:#151922;transition:background 1.2s}
+/* 17 shimmer */ .m-shim .bars{width:240px}
+.m-shim .bars div{height:4px;border-radius:9px;background:rgba(255,255,255,.06);margin:14px 0;overflow:hidden}
+.m-shim .bars i{display:block;height:100%;border-radius:inherit;background:var(--cyan);position:relative;overflow:hidden}
+.m-shim .bars i::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shim2 2.4s ease-in-out infinite}
+@keyframes shim2{0%,30%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
+/* 18 sweep */ .m-sweep .bx{width:260px;height:130px;border-radius:12px;position:relative;overflow:hidden;background:#0E1116;
+  background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:20px 20px}
+.m-sweep .bx::before{content:"";position:absolute;top:0;bottom:0;width:30%;background:linear-gradient(90deg,transparent,rgba(92,214,255,.16) 85%,transparent);animation:sw2 3.6s linear infinite}
+@keyframes sw2{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+</style>
+</head>
+<body>
+<div class="top">
+  <b>fp·proxy</b><span style="color:var(--mut);font-size:13px">디자인 방향 5종 · 모션 라이브러리 18종 · 같은 시뮬레이션 데이터</span>
+  <span class="sp"></span>
+  <a href="#dirs">디자인 방향</a><a href="#lib">모션 라이브러리</a>
+  <button class="tbtn" id="burstBtn">트래픽 폭주 ×20</button>
+  <button class="tbtn" id="stopBtn" aria-pressed="false">프록시 정지 시뮬</button>
+  <button class="tbtn" id="pauseBtn" aria-pressed="false">모션 일시정지</button>
+</div>
+
+<section class="pg" id="dirs">
+  <h1>디자인 방향</h1>
+  <p class="lead">현재 앱(Midnight Lime)과 <b>정보 구조는 같고 성격만 다른</b> 다섯 갈래입니다. 모두 1120×740 실제 크기로 그린 뒤 축소했고, 카드를 누르면 실제 크기로 열립니다. 상단 버튼으로 트래픽 폭주·프록시 정지를 시뮬레이션해 상태 전이 연출도 볼 수 있습니다.</p>
+  <div class="gal" id="gal"></div>
+</section>
+
+<section class="pg" id="lib">
+  <h1>모션 라이브러리</h1>
+  <p class="lead">어느 디자인에도 꽂을 수 있는 단위 모션입니다. 각 타일에 <b>렌더 방식</b>(컴포지터 = transform/opacity만, 페인트 = 매 프레임 다시 그림, JS = 스크립트 구동)과 <b>RDP 비용</b>을 표시했습니다.</p>
+  <div class="perf"><b>오늘 실측(이 PC · RDP 세션 · WebView2)</b> — 상시 모션을 전부 끄면 코어 1개 기준 <b>1.6~2.3%</b>, 다 켜면 <b>15~18%</b>였습니다. 비용은 효과 종류보다 <b>"애니메이션이 하나라도 돌면 매 프레임 창 전체를 소프트웨어로 합성하는 비용"</b>이 지배했고, 프레임당 약 5ms였습니다. 줄이는 데 실제로 효과가 있었던 것은 ① SVG <code>filter:blur</code>·<code>drop-shadow</code> 제거, ② 상시 루프를 <code>12fps 공용 시계</code>로 묶은 것(→ <b>9~10%</b>)입니다. 커서처럼 <code>steps()</code>로 가끔만 바뀌는 모션은 거의 공짜(+1%)였습니다. 창이 가려지거나 트레이로 가면 Chromium이 멈춰 2% 이하입니다.</div>
+  <div class="lib" id="libgrid"></div>
+</section>
+
+<div class="modal" id="modal"><button class="x" id="mx">닫기 (Esc)</button><div class="holder" id="holder"></div></div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NS = 'http://www.w3.org/2000/svg';
+const hms = (d = new Date()) => d.toTimeString().slice(0, 8);
+const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; };
+
+// ======================================================================== simulation (shared)
+const POOL = [['www.example.com', 9], ['assets.example.com', 7], ['common.example.com', 4], ['api.example.net', 5], ['image.example.org', 6], ['static.example.net', 3], ['www.google.com', 1]];
+const sim = { up: true, conn: 26, err: 0, h2: 26, started: Date.now() - 2878e3, hosts: new Map(), log: [], buckets: new Array(30).fill(0) };
+[['www.example.com', 12], ['assets.example.com', 9], ['common.example.com', 3], ['www.google.com', 1], ['www.example.com', 1]].forEach(([h, n]) => sim.hosts.set(h, { h, n, e: 0, last: Date.now() - 6e5 }));
+const subs = [];
+function pick() { const tot = POOL.reduce((a, p) => a + p[1], 0); let r = Math.random() * tot; for (const [h, w] of POOL) { if ((r -= w) < 0) return h; } return POOL[0][0]; }
+function event() {
+  if (!sim.up) return;
+  const h = pick(), err = Math.random() < .06;
+  const st = sim.hosts.get(h) || { h, n: 0, e: 0, last: 0 }; sim.hosts.set(h, st);
+  st.last = Date.now();
+  let line;
+  if (err) { st.e++; sim.err++; line = { t: hms(), k: 'err', h, m: `h2 roundtrip(${h}): stream error: stream ID ${(Math.random() * 40 | 0) * 2 + 1}; INTERNAL_ERROR` }; }
+  else { st.n++; sim.conn++; const p = Math.random() < .93 ? 'h2' : 'http/1.1'; if (p === 'h2') sim.h2++; line = { t: hms(), k: 'conn', h, p, m: `CONNECT ${h}:443  proto=${p} preset=chrome upstream=direct` }; }
+  sim.log.push(line); if (sim.log.length > 200) sim.log.shift();
+  sim.buckets[sim.buckets.length - 1]++;
+  subs.forEach((s) => s.onEvent && s.onEvent(line));
+}
+function sched() { setTimeout(() => { event(); sched(); }, 350 + Math.random() * 1400); }
+sched();
+setInterval(() => { sim.buckets.shift(); sim.buckets.push(0); }, 10000);
+setInterval(() => subs.forEach((s) => s.render && s.render()), 1000);
+const hostsSorted = () => [...sim.hosts.values()].sort((a, b) => (b.n + b.e) - (a.n + a.e));
+const uptime = () => { const s = Math.floor((Date.now() - sim.started) / 1000); return [s / 3600, s % 3600 / 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':'); };
+const h2pct = () => Math.round(100 * sim.h2 / Math.max(1, sim.conn));
+function setUp(on) { sim.up = on; if (on) sim.started = Date.now(); subs.forEach((s) => s.onState && s.onState(on)); subs.forEach((s) => s.render && s.render()); }
+$('#burstBtn').onclick = () => { for (let i = 0; i < 20; i++) setTimeout(event, i * 70); };
+$('#stopBtn').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); setUp(!on); };
+$('#pauseBtn').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); document.body.classList.toggle('paused', on); window.__paused = on; };
+
+// ======================================================================== gallery scaffolding
+const DESIGNS = [];
+function design(def) { DESIGNS.push(def); }
+function mountGallery() {
+  const gal = $('#gal');
+  DESIGNS.forEach((d, i) => {
+    const card = document.createElement('article'); card.className = 'dcard' + (d.wide ? ' wide' : '');
+    card.innerHTML = `<header><span class="tag">${String.fromCharCode(65 + i)}</span><h2>${d.name}</h2><span class="sp"></span><button>실제 크기</button></header>
+      <div class="vp"><div class="frame ${d.cls}"></div></div>
+      <dl class="notes">${d.notes.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+    gal.appendChild(card);
+    const frame = $('.frame', card), vp = $('.vp', card);
+    const inst = d.mount(frame); subs.push(inst);
+    new ResizeObserver(() => frame.style.setProperty('--s', vp.clientWidth / 1120)).observe(vp);
+    const open = () => openModal(frame);
+    vp.onclick = open; $('header button', card).onclick = open;
+  });
+}
+let homeOf = null;
+function openModal(frame) {
+  const m = $('#modal'), h = $('#holder');
+  homeOf = frame.parentElement; h.appendChild(frame); frame.style.setProperty('--s', 1);
+  const fit = () => { const k = Math.min(1, (innerWidth - 60) / 1120, (innerHeight - 90) / 740); h.style.transform = `scale(${k})`; };
+  fit(); addEventListener('resize', fit); m.classList.add('on'); m._fit = fit;
+}
+function closeModal() {
+  const m = $('#modal'); if (!m.classList.contains('on')) return;
+  const f = $('#holder .frame'); homeOf.appendChild(f); f.style.setProperty('--s', homeOf.clientWidth / 1120);
+  removeEventListener('resize', m._fit); m.classList.remove('on');
+}
+$('#mx').onclick = closeModal; $('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+// ======================================================================== A · PHOSPHOR
+design({
+  name: 'Phosphor — 터미널 CRT', cls: 'dA',
+  notes: [['성격', '모든 글자 모노 · 인광 녹색 · 주사선/비네트 · 가끔 깜빡이는 화면'], ['핵심 모션', '오실로스코프(초당 CONNECT를 파형 진폭으로, 잔상 감쇠) · 블록 커서 · 막대 █ 게이지 · 새 줄 타이핑'], ['어울림', '"도구"로서의 정체성이 가장 강함. 정보 밀도 높음'], ['비용', '캔버스 파형 1개(JS, 12fps로 충분) + 정적 주사선 → 낮음']],
+  mount(f) {
+    f.innerHTML = `<div class="scan"></div><div class="vig"></div>
+      <div class="bar glowtxt"><span class="st">RUNNING</span><span>impersonate-proxy@127.0.0.1:8090</span><span>preset=chrome</span><span style="margin-left:auto">uptime <b class="up"></b></span><span>pid 1480</span></div>
+      <div class="grid">
+        <div class="box glowtxt"><span class="t">[ STATUS ]</span>
+          <div class="big">● ONLINE</div><div style="color:#4FD873">sha256 87d01de4…a281 ✓ pinned</div>
+          <div class="k"><span>CONN</span><span class="b bc"></span><span class="nc"></span><span>ERR</span><span class="b be"></span><span class="ne"></span><span>H2</span><span class="b bh"></span><span class="nh"></span><span>HOSTS</span><span class="b bn"></span><span class="nn"></span></div>
+        </div>
+        <div class="box"><span class="t">[ SCOPE · CONNECT/s ]</span><canvas class="osc"></canvas><div class="hosts glowtxt"></div></div>
+        <div class="box log glowtxt"><span class="t">[ tail -f run/imp/stderr.log ]</span><div class="lines"></div><div><span class="tm">${hms()}</span> <span class="cur"></span></div></div>
+      </div>`;
+    const cv = $('.osc', f), ctx = cv.getContext('2d');
+    const W = 370, H = 270; cv.width = W; cv.height = H;
+    let amp = 6, target = 6, phase = 0, hit = 0;
+    const blocks = (v, max) => { const n = Math.round(22 * Math.min(1, v / max)); return `<span>${'█'.repeat(n)}</span>${'░'.repeat(22 - n)}`; };
+    const draw = () => {
+      if (!window.__paused) {
+        ctx.fillStyle = 'rgba(3,10,5,.28)'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(124,255,155,.12)'; ctx.lineWidth = 1;
+        for (let x = 0; x < W; x += 68) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 54) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        amp += (target - amp) * .08; target *= .97; if (target < 4) target = sim.up ? 4 : 0;
+        phase += .12; hit *= .9;
+        ctx.beginPath(); ctx.lineWidth = 2; ctx.strokeStyle = '#7CFF9B'; ctx.shadowColor = '#7CFF9B'; ctx.shadowBlur = 8;
+        for (let x = 0; x < W; x += 3) { const y = H / 2 + Math.sin(x * .035 + phase) * amp * Math.sin(x * .006 + phase * .3) + Math.sin(x * .19 + phase * 3) * hit; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke(); ctx.shadowBlur = 0;
+      }
+      setTimeout(() => requestAnimationFrame(draw), 1000 / 30);
+    };
+    draw();
+    const lines = $('.lines', f);
+    const addLine = (l, typing) => {
+      const d = document.createElement('div'); d.className = 'l' + (l.k === 'err' ? ' e' : '');
+      const txt = l.k === 'conn' ? `CONN  ${l.h}:443  ${l.p}` : `ERR   ${l.m}`;
+      d.innerHTML = `<span class="tm">${l.t}</span>  <span class="tx"></span>`; lines.appendChild(d);
+      const tx = $('.tx', d); let i = 0;
+      if (!typing) tx.textContent = txt; else { const iv = setInterval(() => { tx.textContent = txt.slice(0, i += 3); if (i >= txt.length) clearInterval(iv); }, 16); }
+      while (lines.children.length > 13) lines.firstChild.remove();
+    };
+    sim.log.slice(-13).forEach((l) => addLine(l, false));
+    if (!sim.log.length) for (let i = 0; i < 6; i++) addLine({ t: hms(new Date(Date.now() - 6e5)), k: 'conn', h: 'assets.example.com', p: 'h2' }, false);
+    const render = () => {
+      $('.up', f).textContent = sim.up ? uptime() : '--:--:--';
+      $('.bc', f).innerHTML = blocks(sim.buckets.slice(-6).reduce((a, b) => a + b, 0), 40); $('.nc', f).textContent = String(sim.conn).padStart(4, '0');
+      $('.be', f).innerHTML = blocks(sim.err, 20); $('.ne', f).textContent = String(sim.err).padStart(4, '0');
+      $('.bh', f).innerHTML = blocks(h2pct(), 100); $('.nh', f).textContent = h2pct() + '%';
+      $('.bn', f).innerHTML = blocks(sim.hosts.size, 12); $('.nn', f).textContent = String(sim.hosts.size).padStart(2, '0');
+      $('.hosts', f).innerHTML = hostsSorted().slice(0, 9).map((h) => `<div class="r${Date.now() - h.last < 1500 ? ' hit' : ''}"><span>${esc(h.h)}</span><span style="text-align:right">${h.n}</span></div>`).join('');
+    };
+    render();
+    return {
+      render,
+      onEvent(l) { target = Math.min(70, target + 22); hit = 14; addLine(l, true); render(); },
+      onState(on) { const st = $('.st', f); st.textContent = on ? 'RUNNING' : 'STOPPED'; st.classList.toggle('off', !on); $('.big', f).textContent = on ? '● ONLINE' : '○ OFFLINE'; $('.big', f).style.color = on ? '' : '#FF8A8A'; },
+    };
+  },
+});
+
+// ======================================================================== B · RADAR
+design({
+  name: 'Radar — 전술 스코프', cls: 'dB',
+  notes: [['성격', '호스트 = 레이더 접촉(블립). 각도는 호스트 이름 해시로 고정, 거리는 "최근일수록 중심"'], ['핵심 모션', '원뿔 스윕 회전(컴포지터) · 이벤트 시 블립 링 · 최근도에 따라 블립이 안쪽으로 이동 · 하단 로그 티커'], ['어울림', '"지금 어디로 나가고 있나"를 공간으로 읽힘. 호스트 10개 이상에서 진가'], ['비용', 'conic-gradient 회전은 컴포지터지만 마스크 영역 큼 → 중간']],
+  mount(f) {
+    f.innerHTML = `<div class="cross"></div><div class="hdr"><b>fp·proxy</b><span class="live">TRACKING</span><span>127.0.0.1:8090 · preset chrome</span><span style="margin-left:auto">T+<span class="up"></span></span></div>
+      <div class="scope"><div class="sweep"></div><div class="core"></div><div class="blips"></div></div>
+      <div class="side l"><div class="pn"><div class="t">CONNECT</div><div class="v vc"></div></div><div class="pn"><div class="t">ERRORS</div><div class="v ve"></div></div><div class="pn"><div class="t">H2 RATIO</div><div class="v vh"></div></div><div class="pn"><div class="t">INTEGRITY</div><div style="font-family:var(--mono);font-size:12px;color:#5BFFC0">sha256 87d01de4…a281 ✓</div></div></div>
+      <div class="side r"><div class="pn"><div class="t">CONTACTS</div><div class="trk"></div></div><div class="pn"><div class="t">ROUTING · BURP</div><div style="font-size:12px;line-height:1.6;color:#9FD9C2">규칙 0 · 관측 <b class="obs"></b><br><span style="color:#FFB547">● Burp 실행 중 — 규칙은 종료 시 저장</span></div></div></div>
+      <div class="ticker"><div class="tr"></div></div>`;
+    const R = 235, blips = new Map(), box = $('.blips', f);
+    const place = () => {
+      const now = Date.now();
+      const hs = [...sim.hosts.values()].sort((a, b) => b.last - a.last), n = hs.length;
+      hs.forEach((h, i) => {
+        let b = blips.get(h.h);
+        if (!b) { b = document.createElement('div'); b.className = 'blip'; b.innerHTML = `<label>${esc(h.h.length > 22 ? h.h.slice(0, 21) + '…' : h.h)}</label>`; box.appendChild(b); blips.set(h.h, b); }
+        const ang = hash(h.h) * Math.PI * 2, r = 48 + (n > 1 ? i / (n - 1) : 0) * (R - 84);
+        b.style.left = (R + Math.cos(ang) * r) + 'px'; b.style.top = (R + Math.sin(ang) * r) + 'px';
+        b.classList.toggle('err', h.e > h.n);
+      });
+    };
+    const render = () => {
+      place();
+      $('.up', f).textContent = sim.up ? uptime() : '--:--:--';
+      $('.vc', f).innerHTML = sim.conn + ' <small>' + sim.buckets.slice(-6).reduce((a, b) => a + b, 0) + '/분</small>';
+      $('.ve', f).textContent = sim.err; $('.vh', f).innerHTML = h2pct() + '<small>%</small>'; $('.obs', f).textContent = sim.hosts.size;
+      $('.trk', f).innerHTML = hostsSorted().slice(0, 8).map((h, i) => `<div class="r${Date.now() - h.last < 1500 ? ' hit' : ''}"><span>TRK-${String(i + 1).padStart(2, '0')}</span><span>${esc(h.h)}</span><span style="text-align:right">${h.n}</span></div>`).join('');
+    };
+    const tick = () => { $('.tr', f).textContent = sim.log.slice(-14).map((l) => `${l.t}  ${l.k === 'err' ? '✕ ' + l.h : '→ ' + l.h + ' ' + l.p}`).join('     ·     ') || 'CONNECT 대기 중'; };
+    render(); tick(); setInterval(tick, 8000);
+    return {
+      render,
+      onEvent(l) { render(); const b = blips.get(l.h); if (b) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); } },
+      onState(on) { $('.live', f).textContent = on ? 'TRACKING' : 'NO SIGNAL'; $('.live', f).style.background = on ? '' : '#FF6B6B'; $('.sweep', f).style.animationPlayState = on ? '' : 'paused'; $('.sweep', f).style.opacity = on ? '' : '.25'; },
+    };
+  },
+});
+
+// ======================================================================== C · PAPER
+design({
+  name: 'Paper — 라이트 스위스 타이포', cls: 'dC',
+  notes: [['성격', '밝은 종이 · 굵은 검정 선 · 강조색 하나(주황). 숫자가 주인공'], ['핵심 모션', '최소주의 — 새 CONNECT마다 문장 밑줄이 그어지고, 막대 차트가 자라고, 표 아래 굵은 선이 길어짐'], ['어울림', '밝은 사무 환경 · 스크린샷을 보고서에 넣을 때 · 장시간 관찰 피로 적음'], ['비용', '이벤트 때만 움직임 → 상시 비용 사실상 0']],
+  mount(f) {
+    f.innerHTML = `<div class="hdr"><b>fp·proxy</b><span style="color:#6B675F;font-size:13px">impersonate-proxy 관리자</span><span class="pill"><i></i><span class="pt">실행 중 · 127.0.0.1:8090</span></span></div>
+      <div class="wrap"><div class="lc"><div class="eyebrow">CONNECT · 이번 기동 이후</div><div class="hero hc"></div>
+        <div class="sent">프록시가 <em>127.0.0.1:8090</em>에서 Chrome 지문으로 <span class="hn"></span>개 호스트를 중계하고 있습니다.</div>
+        <div class="mini"><div><b class="me"></b><span>오류</span></div><div><b class="mh"></b><span>h2 비율</span></div><div><b class="mu"></b><span>가동</span></div></div></div>
+        <div class="rc"><div><div class="eyebrow" style="margin-bottom:10px">최근 5분 · 10초 단위</div><div class="chart" style="height:220px"></div></div>
+          <div class="tbl"><div><h4>호스트</h4><div class="rows"></div></div><div><h4>로그</h4><div class="lg"></div></div></div></div></div>`;
+    const chart = $('.chart', f); for (let i = 0; i < 30; i++) chart.appendChild(document.createElement('i'));
+    const em = $('.sent em', f);
+    const render = () => {
+      $('.hc', f).textContent = sim.conn; $('.hn', f).textContent = sim.hosts.size;
+      $('.me', f).textContent = sim.err; $('.mh', f).textContent = h2pct() + '%'; $('.mu', f).textContent = sim.up ? uptime().slice(0, 5) : '—';
+      const max = Math.max(4, ...sim.buckets);
+      [...chart.children].forEach((b, i) => b.style.height = (4 + 96 * sim.buckets[i] / max) + '%');
+      const hs = hostsSorted().slice(0, 7), top = Math.max(1, ...hs.map((h) => h.n));
+      $('.rows', f).innerHTML = hs.map((h) => `<div class="row${Date.now() - h.last < 1500 ? ' hit' : ''}"><span>${esc(h.h)}</span><b>${h.n}</b><s style="width:${(100 * h.n / top).toFixed(1)}%"></s></div>`).join('');
+    };
+    const addLog = (l) => { const lg = $('.lg', f); const d = document.createElement('div'); if (l.k === 'err') d.className = 'e'; d.textContent = `${l.t}  ${l.k === 'err' ? 'ERR ' + l.h : l.h + '  ' + l.p}`; lg.prepend(d); while (lg.children.length > 14) lg.lastChild.remove(); };
+    sim.log.slice(-14).forEach(addLog);
+    render();
+    return {
+      render,
+      onEvent(l) { addLog(l); render(); em.style.setProperty('--u', '0%'); requestAnimationFrame(() => requestAnimationFrame(() => em.style.setProperty('--u', '100%'))); },
+      onState(on) { $('.pt', f).textContent = on ? '실행 중 · 127.0.0.1:8090' : '정지됨 · LISTEN 없음'; $('.pill i', f).style.background = on ? '' : '#141414'; },
+    };
+  },
+});
+
+// ======================================================================== D · BLUEPRINT
+design({
+  name: 'Blueprint — 기술 도면', cls: 'dD',
+  notes: [['성격', '청사진 모눈 · 흰 선 도면 · 치수선으로 수치 표기 · 우하단 도면 표제란'], ['핵심 모션', '처음 열 때 선이 그려짐(stroke draw) · 짧은 흰 대시가 배선을 따라 이동 · 정지 시 "OFFLINE" 도장'], ['어울림', '구조(누가 누구를 거치는지)를 설명하기 좋음 · 문서·발표 캡처용'], ['비용', '대시 이동은 SVG 페인트 → 12fps 시계에 태우면 낮음']],
+  mount(f) {
+    f.innerHTML = `<svg viewBox="0 0 1120 740"><g class="g"></g><g class="pk"></g></svg><div class="stamp">IN SERVICE</div>
+      <div class="notes2"><div class="h">NOTES —</div><div class="nl"></div></div>
+      <div class="tb"><div><span>PROJECT</span><b>fp·proxy</b></div><div><span>DWG NO.</span><b>FPPM-001</b></div><div><span>LISTEN</span><b>127.0.0.1:8090</b></div><div><span>PRESET</span><b>chrome</b></div><div><span>UPTIME</span><b class="up"></b></div><div><span>SHA-256</span><b>87d01de4…a281</b></div></div>`;
+    const g = $('.g', f), pk = $('.pk', f);
+    const P = { bx: 90, by: 260, px: 470, py: 285 };
+    let hostNodes = [];
+    const build = () => {
+      const hs = hostsSorted().slice(0, 6);
+      if (hs.map((h) => h.h).join() === hostNodes.map((n) => n.h).join() && g.childNodes.length) return;
+      g.innerHTML = `<text class="h" x="60" y="70">TRAFFIC ROUTING — SCHEMATIC</text><text class="s" x="60" y="90">SCALE: NTS · ALL HOSTS VIA UPSTREAM 127.0.0.1:8090</text>
+        <rect class="ln draw" x="${P.bx - 50}" y="${P.by - 26}" width="150" height="52"/><text x="${P.bx - 36}" y="${P.by - 4}">BURP SUITE</text><text class="s" x="${P.bx - 36}" y="${P.by + 13}">UPSTREAM RULES · 0</text>
+        <path class="ln draw" d="M${P.bx + 100},${P.by} L${P.px - 46},${P.by} L${P.px - 46},${P.py} L${P.px - 40},${P.py}"/>
+        <circle class="ln draw" cx="${P.px}" cy="${P.py}" r="40"/><circle class="thin" cx="${P.px}" cy="${P.py}" r="56"/>
+        <path class="thin" d="M${P.px - 70},${P.py} H${P.px + 70} M${P.px},${P.py - 70} V${P.py + 70}"/>
+        <text x="${P.px - 66}" y="${P.py + 80}">IMPERSONATE-PROXY</text><text class="s" x="${P.px - 66}" y="${P.py + 96}">Ø 80 · TLS JA4 = CHROME</text>
+        <path class="thin" d="M${P.bx + 100},${P.by + 60} H${P.px - 40}"/><text class="s" x="${(P.bx + P.px) / 2 - 20}" y="${P.by + 54}">HTTP CONNECT</text>`;
+      hostNodes = hs.map((h, i) => {
+        const y = 140 + i * 60, x = 790;
+        const d = `M${P.px + 40},${P.py} L${P.px + 120},${P.py} L${P.px + 120},${y} L${x - 10},${y}`;
+        g.insertAdjacentHTML('beforeend', `<path class="ln draw" d="${d}"/><rect class="ln draw" x="${x - 10}" y="${y - 16}" width="230" height="32"/><text x="${x}" y="${y + 4}">${esc(h.h.length > 26 ? h.h.slice(0, 25) + '…' : h.h)}</text>
+          <path class="thin" d="M${x + 228},${y - 22} h20 M${x + 238},${y - 22} v44 M${x + 228},${y + 22} h20"/><text class="s cnt" data-h="${esc(h.h)}" x="${x + 246}" y="${y + 4}"></text>`);
+        const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); return { h: h.h, p };
+      });
+    };
+    const render = () => { build(); $$('.cnt', f).forEach((t) => { const h = sim.hosts.get(t.dataset.h); t.textContent = h ? h.n + ' CONN' : ''; }); $('.up', f).textContent = sim.up ? uptime() : '—';
+      $('.nl', f).innerHTML = sim.log.slice(-6).map((l, i) => `<div>${i + 1}. ${l.t} ${esc(l.k === 'err' ? 'ERROR — ' + l.m : l.h + ' VIA PROXY (' + l.p + ')')}</div>`).join(''); };
+    const dash = (path) => {
+      const len = path.getTotalLength(), d = document.createElementNS(NS, 'rect'); d.setAttribute('class', 'dash'); d.setAttribute('width', 10); d.setAttribute('height', 2.4); pk.appendChild(d);
+      const t0 = performance.now(), dur = 900;
+      const step = (now) => { const t = Math.min(1, (now - t0) / dur), pt = path.getPointAtLength(len * t); d.setAttribute('x', pt.x - 5); d.setAttribute('y', pt.y - 1.2); if (t < 1) requestAnimationFrame(step); else d.remove(); };
+      requestAnimationFrame(step);
+    };
+    const pIn = document.createElementNS(NS, 'path'); pIn.setAttribute('d', `M${P.bx + 100},${P.by} L${P.px - 46},${P.by} L${P.px - 46},${P.py} L${P.px - 40},${P.py}`);
+    render();
+    return {
+      render,
+      onEvent(l) { render(); dash(pIn); const n = hostNodes.find((x) => x.h === l.h); if (n) setTimeout(() => dash(n.p), 450); },
+      onState(on) { const s = $('.stamp', f); s.textContent = on ? 'IN SERVICE' : 'OFFLINE'; s.classList.toggle('off', !on); s.animate([{ transform: 'rotate(-6deg) scale(1.6)', opacity: 0 }, { transform: 'rotate(-6deg) scale(1)', opacity: .9 }], { duration: 380, easing: 'cubic-bezier(.3,1.4,.5,1)' }); },
+    };
+  },
+});
+
+// ======================================================================== E · ORBIT
+design({
+  name: 'Orbit — 글래스 · 공간', cls: 'dE', wide: false,
+  notes: [['성격', '프록시 = 행성, 호스트 = 위성. 트래픽이 많은 호스트일수록 안쪽 궤도·빠른 공전'], ['핵심 모션', '위성 공전(컴포지터 rotate) · 행성 맥동 링 · 이벤트 시 위성 플래시 · 반짝이는 별'], ['어울림', '가장 "보는 맛". 데모·화면 공유용. 정보 밀도는 가장 낮음'], ['비용', 'backdrop-filter 글래스 3장 + 상시 공전 → RDP에서는 가장 비쌈(글래스는 고정 배경으로 대체 권장)']],
+  mount(f) {
+    f.innerHTML = `<div class="stars"></div><div class="sys"><div class="planet"></div><div class="orbs"></div></div>
+      <div class="glass g1"><div class="s st">● 실행 중 · 127.0.0.1:8090</div><div class="v">RUNNING</div><div class="s" style="margin-top:6px">preset chrome · uptime <span class="up mono"></span></div></div>
+      <div class="glass g2"><div class="ttl">지표</div><div class="kp"><div><b class="kc"></b><span>CONNECT</span></div><div><b class="ke"></b><span>오류</span></div><div><b class="kh"></b><span>h2</span></div></div></div>
+      <div class="glass g3"><div class="ttl">최근 이벤트</div><div class="ev"></div></div>`;
+    const orbs = $('.orbs', f); let key = '';
+    const sats = new Map();
+    const build = () => {
+      const hs = hostsSorted().slice(0, 6), k = hs.map((h) => h.h).join();
+      if (k === key) return; key = k; orbs.innerHTML = ''; sats.clear();
+      hs.forEach((h, i) => {
+        const r = 100 + i * 34, period = 14 + i * 6;
+        const ring = document.createElement('div'); ring.className = 'orbit'; Object.assign(ring.style, { width: r * 2 + 'px', height: r * 2 + 'px', left: -r + 'px', top: -r + 'px' }); orbs.appendChild(ring);
+        const flat = document.createElement('div'); flat.style.transform = 'scaleY(.44)';
+        const holder = document.createElement('div'); holder.className = 'rot'; holder.style.animationDuration = period + 's'; holder.style.animationDelay = (-hash(h.h) * period) + 's';
+        const s = document.createElement('div'); s.className = 'sat'; s.style.left = r + 'px'; s.innerHTML = `<div class="cr" style="animation-duration:${period}s;animation-delay:${-hash(h.h) * period}s"><div class="un"><label>${esc(h.h)}</label></div></div>`;
+        holder.appendChild(s); flat.appendChild(holder); orbs.appendChild(flat); sats.set(h.h, s);
+      });
+    };
+    const addEv = (l) => { const ev = $('.ev', f); const d = document.createElement('div'); d.className = 'lr'; d.innerHTML = `${l.t}  ${l.k === 'err' ? `<span class="e">✕ ${esc(l.h)}</span>` : '→ ' + esc(l.h) + ' · ' + l.p}`; ev.prepend(d); while (ev.children.length > 11) ev.lastChild.remove(); };
+    sim.log.slice(-11).forEach(addEv);
+    const render = () => { build(); $('.up', f).textContent = sim.up ? uptime() : '—'; $('.kc', f).textContent = sim.conn; $('.ke', f).textContent = sim.err; $('.kh', f).textContent = h2pct() + '%'; };
+    render();
+    return {
+      render,
+      onEvent(l) { addEv(l); render(); const s = sats.get(l.h); if (s) { s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit'); } },
+      onState(on) { $('.g1 .v', f).textContent = on ? 'RUNNING' : 'STOPPED'; $('.g1 .st', f).textContent = on ? '● 실행 중 · 127.0.0.1:8090' : '○ 정지 · LISTEN 없음'; $$('.rot, .cr', f).forEach((r) => r.style.animationPlayState = on ? '' : 'paused'); $('.planet', f).style.filter = on ? '' : 'grayscale(1) brightness(.6)'; },
+    };
+  },
+});
+
+mountGallery();
+
+// ======================================================================== motion library
+const LIB = [
+  { cls: 'm-comet', name: '혜성 꼬리 패킷', now: false, k: 'j', cost: 1, p: '패킷이 지나간 자리에 짧은 꼬리가 남아 방향과 속도가 읽힘. 현재 앱의 점 패킷을 대체 가능.', html: '<svg viewBox="0 0 280 140"><path id="cp" d="M10,110 C90,110 90,30 170,30 S250,90 270,70" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="1.5"/><g class="tr"></g></svg>', init(st) {
+      const path = $('#cp', st), g = $('.tr', st), N = 14, dots = [];
+      for (let i = 0; i < N; i++) { const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 3.4 - i * .2); c.setAttribute('fill', '#5CD6FF'); c.setAttribute('opacity', 1 - i / N); g.appendChild(c); dots.push(c); }
+      const len = path.getTotalLength(); let t0 = performance.now();
+      const loop = (now) => { if (!window.__paused) { const t = ((now - t0) % 1600) / 1600; dots.forEach((d, i) => { const tt = Math.max(0, t - i * .012), p = path.getPointAtLength(len * (tt < .5 ? 2 * tt * tt : 1 - Math.pow(-2 * tt + 2, 2) / 2)); d.setAttribute('cx', p.x); d.setAttribute('cy', p.y); }); } requestAnimationFrame(loop); };
+      requestAnimationFrame(loop); } },
+  { cls: 'm-radar', name: '레이더 스윕 + 블립', now: false, k: 'c', cost: 2, p: '스윕이 지나갈 때만 블립이 켜졌다 꺼짐. 시간 축이 아니라 공간 축으로 "살아 있음"을 표현.', html: '<div class="scope"><div class="sw"></div></div>', init(st) {
+      const sc = $('.scope', st); for (let i = 0; i < 6; i++) { const a = Math.random() * 360, r = 20 + Math.random() * 50, b = document.createElement('i'); b.className = 'bp'; b.style.left = 75 + Math.cos((a - 90) * Math.PI / 180) * r + 'px'; b.style.top = 75 + Math.sin((a - 90) * Math.PI / 180) * r + 'px'; b.style.animationDelay = (a / 360 * 3) + 's'; sc.appendChild(b); } } },
+  { cls: 'm-osc', name: '오실로스코프 파형', now: false, k: 'j', cost: 2, p: '초당 CONNECT를 진폭으로. 잔상(이전 프레임 반투명 덮기)으로 인광 느낌. 트래픽이 없으면 평평해짐.', html: '<canvas width="280" height="140" style="width:280px;height:140px"></canvas>', init(st) {
+      const c = $('canvas', st).getContext('2d'); let ph = 0, amp = 10;
+      setInterval(() => { amp = 8 + Math.random() * 40; }, 900);
+      const loop = () => { if (!window.__paused) { c.fillStyle = 'rgba(7,8,11,.3)'; c.fillRect(0, 0, 280, 140); ph += .14; c.beginPath(); c.strokeStyle = '#7CFF9B'; c.lineWidth = 2; for (let x = 0; x < 280; x += 2) { const y = 70 + Math.sin(x * .05 + ph) * amp * Math.sin(x * .012 + ph * .4); x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); } setTimeout(loop, 33); }; loop(); } },
+  { cls: 'm-odo', name: '오도미터 숫자', now: false, k: 'c', cost: 1, p: '자릿수별 세로 롤. 바뀐 자리만 굴러감 → 카운트업보다 "증가"가 선명. transform만 사용.', html: '<div class="od"></div>', init(st) {
+      const od = $('.od', st); let v = 1280;
+      const set = (n) => { const s = String(n).padStart(4, '0'); if (od.children.length !== s.length) { od.innerHTML = s.split('').map(() => `<span>${[...'0123456789'].map((d) => `<i>${d}</i>`).join('')}</span>`).join(''); } [...s].forEach((d, i) => od.children[i].style.transform = `translateY(${-64 * +d}px)`); };
+      set(v); setInterval(() => { if (!window.__paused) set(v += 1 + (Math.random() * 7 | 0)); }, 1300); } },
+  { cls: 'm-scr', name: '디코드 스크램블', now: false, k: 'j', cost: 1, p: '상태 문자열이 바뀔 때 무작위 글자가 풀리며 확정. RUNNING ↔ STOPPED 전환에 어울림.', html: '<div class="t">RUNNING</div>', init(st) {
+      const el = $('.t', st), W = ['RUNNING', 'STOPPED', 'STARTING', 'HASH ≠'], CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&';
+      let wi = 0; setInterval(() => { if (window.__paused) return; const to = W[++wi % W.length]; let f = 0; const iv = setInterval(() => { f++; el.textContent = [...to].map((c, i) => i < f / 2 ? c : CH[Math.random() * CH.length | 0]).join(''); if (f / 2 >= to.length) { clearInterval(iv); el.textContent = to; } }, 35); }, 2200); } },
+  { cls: 'm-ekg', name: 'EKG 하트비트', now: false, k: 'p', cost: 2, p: 'watchdog 생존 신호용. 선이 그려지며 지나감(stroke-dashoffset). 페인트 비용 → 12fps 시계 권장.', html: '<svg width="280" height="100" viewBox="0 0 280 100"><path d="M0,60 H80 L92,60 L100,20 L110,90 L120,40 L128,60 H190 L200,60 L206,45 L212,60 H280"/></svg>' },
+  { cls: 'm-orb', name: '궤도 위성', now: false, k: 'c', cost: 1, p: '호스트를 위성으로. 반지름=순위, 주기=트래픽. 순수 rotate라 컴포지터에서 돎.', html: '<div style="position:relative"><div class="o" style="width:80px;height:80px;animation-duration:5s"><i></i></div><div class="o" style="width:130px;height:130px;animation-duration:9s"><i></i></div><div class="o" style="width:170px;height:170px;animation-duration:14s"><i></i></div><div class="c"></div></div>' },
+  { cls: 'm-trace', name: '테두리 트레이스', now: false, k: 'p', cost: 2, p: '카드 테두리를 빛이 따라 돎(@property 각도). "작업 중/기동 중" 카드 표시에 한정 사용 권장.', html: '<div class="wrapz"><div class="card">STARTING…</div></div>' },
+  { cls: 'm-liq', name: '리퀴드 게이지', now: false, k: 'c', cost: 1, p: 'h2 비율 같은 % 값을 물결 높이로. 두 겹 물결이 다른 속도로 회전(transform).', html: '<div class="g" style="--lv:22%"><div class="w"></div><div class="w b"></div><b>78%</b></div>' },
+  { cls: 'm-rip', name: '히트 리플 그리드', now: false, k: 'c', cost: 1, p: '호스트마다 칸 하나. CONNECT가 오면 그 칸이 번쩍이며 파문. 많은 호스트를 한눈에.', html: '<div class="grid"></div>', init(st) { const g = $('.grid', st); for (let i = 0; i < 32; i++) g.appendChild(document.createElement('i')); setInterval(() => { if (window.__paused) return; const c = g.children[Math.random() * 32 | 0]; c.classList.remove('h'); void c.offsetWidth; c.classList.add('h'); }, 180); } },
+  { cls: 'm-gl', name: '글리치 전환', now: false, k: 'c', cost: 1, p: '상태가 바뀌는 순간 0.45초만 RGB 분리. 상시가 아니라 이벤트 전용 → 비용 없음.', html: '<div class="t" data-t="RUNNING">RUNNING</div>', init(st) { const t = $('.t', st), W = ['RUNNING', 'STOPPED']; let i = 0; setInterval(() => { if (window.__paused) return; const w = W[++i % 2]; t.textContent = w; t.dataset.t = w; t.style.color = w === 'RUNNING' ? '' : '#FF6B6B'; t.classList.remove('g'); void t.offsetWidth; t.classList.add('g'); }, 2000); } },
+  { cls: 'm-type', name: '타자기 로그', now: false, k: 'j', cost: 1, p: '새 로그 줄이 한 번에 뜨지 않고 빠르게 타이핑됨. 몰아칠 땐 즉시 표시로 전환해야 함.', html: '<div class="t"></div>', init(st) {
+      const el = $('.t', st), L = ['<b>15:31:02</b> CONN www.example.com:443 h2', '<b>15:31:03</b> CONN assets.example.com:443 h2', '<b>15:31:05</b> CONN api.example.net:443 h2', '<b>15:31:07</b> ERR  h2 roundtrip(api.example.net)'];
+      let li = 0; const next = () => { if (window.__paused) return setTimeout(next, 500); const raw = L[li++ % L.length], txt = raw.replace(/<[^>]+>/g, ''); const d = document.createElement('div'); el.appendChild(d); while (el.children.length > 6) el.firstChild.remove(); let i = 0; const iv = setInterval(() => { i += 2; d.textContent = txt.slice(0, i); if (i >= txt.length) { clearInterval(iv); d.innerHTML = raw; setTimeout(next, 700); } }, 18); }; next(); } },
+  { cls: 'm-part', name: '파티클 흐름', now: false, k: 'j', cost: 3, p: '수십 개 입자가 곡선을 따라 흐름 = 처리량. 보기엔 가장 화려하지만 캔버스 상시 렌더 → RDP 비싸므로 비권장.', html: '<canvas width="280" height="140" style="width:280px;height:140px"></canvas>', init(st) {
+      const c = $('canvas', st).getContext('2d'), P = []; for (let i = 0; i < 70; i++) P.push({ t: Math.random(), s: .003 + Math.random() * .006, o: (Math.random() - .5) * 30 });
+      const pt = (t, o) => { const x = 10 + 260 * t, y = 70 + Math.sin(t * Math.PI * 2) * 35 + o * Math.sin(t * Math.PI); return [x, y]; };
+      const loop = () => { if (!window.__paused) { c.fillStyle = 'rgba(7,8,11,.35)'; c.fillRect(0, 0, 280, 140); P.forEach((p) => { p.t = (p.t + p.s) % 1; const [x, y] = pt(p.t, p.o); c.fillStyle = `rgba(92,214,255,${.3 + .7 * Math.sin(p.t * Math.PI)})`; c.fillRect(x, y, 2, 2); }); } requestAnimationFrame(loop); }; loop(); } },
+  { cls: 'm-stg', name: '스태거 리빌', now: false, k: 'c', cost: 1, p: '목록이 위에서부터 70ms 간격으로 들어옴. 총합 0.5초 이내로 캡(그 이상은 "줄줄이 딸려옴").', html: '<div class="ls"><div></div><div></div><div></div><div></div><div></div><div></div></div>', init(st) { const ls = $('.ls', st); [...ls.children].forEach((d, i) => { d.style.animationDelay = i * 70 + 'ms'; d.style.width = (60 + Math.random() * 40) + '%'; }); const go = () => { ls.classList.remove('go'); void ls.offsetWidth; ls.classList.add('go'); }; go(); setInterval(() => { if (!window.__paused) go(); }, 2600); } },
+  { cls: 'm-br', name: '브리딩 오브', now: true, k: 'c', cost: 1, p: '현재 앱의 프록시 원. 3.2초 호흡 + 퍼지는 링. 이번에 12fps 공용 시계로 묶음.', html: '<div style="position:relative;display:grid;place-items:center"><div class="o2"></div><div class="o"></div></div>' },
+  { cls: 'm-heat', name: '활동 히트맵', now: false, k: 'c', cost: 1, p: '최근 10분을 칸으로. 칸 색이 천천히 식음(transition). GitHub 잔디처럼 "언제 바빴나"가 보임.', html: '<div class="hm"></div>', init(st) { const hm = $('.hm', st); for (let i = 0; i < 120; i++) hm.appendChild(document.createElement('i')); setInterval(() => { if (window.__paused) return; const c = hm.children[Math.random() * 120 | 0], v = Math.random(); c.style.background = `rgba(200,245,90,${.15 + v * .85})`; setTimeout(() => c.style.background = '', 2500); }, 120); } },
+  { cls: 'm-shim', name: '막대 쉬머', now: true, k: 'c', cost: 1, p: '현재 앱의 라우팅 막대. 막대 위를 빛이 훑고 지나감. 최근 활동 호스트는 더 빠르게.', html: '<div class="bars"><div><i style="width:90%"></i></div><div><i style="width:62%"></i></div><div><i style="width:30%"></i></div></div>' },
+  { cls: 'm-sweep', name: '스캔 스윕', now: true, k: 'c', cost: 2, p: '현재 앱의 흐름도 배경. 은은한 빛 띠가 좌→우로 7초마다. 넓은 면적이라 중간 비용.', html: '<div class="bx"></div>' },
+];
+const libgrid = $('#libgrid');
+LIB.forEach((m) => {
+  const el = document.createElement('div'); el.className = 'mt';
+  const kName = { c: '컴포지터', p: '페인트', j: 'JS' }[m.k];
+  el.innerHTML = `<div class="stage ${m.cls}">${m.html}</div><div class="meta"><h3>${m.name}${m.now ? '<span class="now">현재 앱 적용</span>' : ''}</h3><p>${m.p}</p>
+    <div class="chips"><span class="chip ${m.k}">${kName}</span><span class="cost" data-v="${m.cost}">RDP 비용 <i></i><i></i><i></i></span></div></div>`;
+  libgrid.appendChild(el);
+  if (m.init) m.init($('.stage', el));
+});
+})();
+</script>
+</body>
+</html>

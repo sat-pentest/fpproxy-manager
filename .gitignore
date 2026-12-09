@@ -1,0 +1,27 @@
+# .NET build artifacts
+bin/
+obj/
+publish/
+
+# Built EXE — distributed via GitHub Releases instead
+*.exe
+
+# Third-party fonts downloaded only to compare candidates in mockup/font-options.html (mixed licences, not shipped)
+mockup/fonts/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# never: session logs, keys
+*.jsonl
+*.pem
+*.key
+*.p12

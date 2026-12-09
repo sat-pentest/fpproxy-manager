@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FpProxyManager — 디자인 대안 5종</title>
+<style>
+@font-face{font-family:'Plex KR';font-weight:400;src:url(../ui/fonts/IBMPlexSansKR-Regular.ttf) format('truetype')}
+@font-face{font-family:'Plex KR';font-weight:500;src:url(../ui/fonts/IBMPlexSansKR-Medium.ttf) format('truetype')}
+@font-face{font-family:'Plex KR';font-weight:600 700;src:url(../ui/fonts/IBMPlexSansKR-SemiBold.ttf) format('truetype')}
+@font-face{font-family:'Plex Mono';font-weight:400;src:url(../ui/fonts/IBMPlexMono-Regular.ttf) format('truetype')}
+@font-face{font-family:'Plex Mono';font-weight:500;src:url(../ui/fonts/IBMPlexMono-Medium.ttf) format('truetype')}
+@font-face{font-family:'Plex Mono';font-weight:600 700;src:url(../ui/fonts/IBMPlexMono-SemiBold.ttf) format('truetype')}
+
+/* ============ 문서(페이지) 크롬 — 조용하게, 시안이 주인공 ============ */
+:root{
+  color-scheme:dark;
+  --pg:#0B0D11; --pg2:#12151B; --pg3:#191D25; --pgl:rgba(255,255,255,.07); --pgl2:rgba(255,255,255,.13);
+  --pgt:#E6E8EE; --pgt2:#B9BFCB; --pgm:#8B93A3;
+  --sans:'Plex KR','Segoe UI Variable','Segoe UI','Malgun Gothic',sans-serif;
+  --mono:'Plex Mono','Cascadia Code','Cascadia Mono',Consolas,'Malgun Gothic',monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.3,1.5,.5,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--pg);color:var(--pgt);font:13px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:var(--mono)}
+.wrap{max-width:1400px;margin:0 auto;padding:0 24px 90px}
+header.doc{padding:30px 0 6px}
+header.doc h1{margin:0;font-size:24px;letter-spacing:-.01em;font-weight:600}
+header.doc p{margin:6px 0 0;color:var(--pgt2);max-width:960px}
+header.doc a{color:#5CD6FF;text-decoration:none;border-bottom:1px solid rgba(92,214,255,.35)}
+.top{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding:12px 0 14px;
+  background:linear-gradient(var(--pg) 78%,transparent)}
+.top .lab{color:var(--pgm);font-size:12px}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--pg2);border:1px solid var(--pgl)}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:7px;color:var(--pgm);font-weight:600;font-size:12.5px;transition:background .2s,color .2s}
+.seg button[aria-pressed=true]{background:var(--pg3);color:var(--pgt);box-shadow:inset 0 0 0 1px var(--pgl2)}
+.seg.st button{font-family:var(--mono);font-weight:500;font-size:11.5px;letter-spacing:.04em}
+.seg button b{display:inline-block;width:16px;height:16px;border-radius:5px;margin-right:7px;vertical-align:-3px;background:var(--sw)}
+.chk{display:inline-flex;align-items:center;gap:7px;color:var(--pgm);font-size:12px;cursor:pointer}
+.chk input{accent-color:#C8F55A}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+@media (max-width:1100px){.stage{grid-template-columns:1fr}}
+.holder{position:relative;overflow:hidden;border-radius:10px}
+.frame{width:1000px;height:640px;transform-origin:0 0;position:relative}
+.win{position:absolute;inset:0;overflow:hidden;border-radius:10px;border:1px solid rgba(0,0,0,.6);box-shadow:0 30px 80px -30px rgba(0,0,0,.8)}
+.win[hidden]{display:none}
+.ban[hidden]{display:none!important}
+button:disabled{opacity:.35;cursor:default}
+
+.note{background:var(--pg2);border:1px solid var(--pgl);border-radius:14px;padding:18px 20px;position:sticky;top:64px}
+.note h2{margin:0 0 2px;font-size:15px;font-weight:600}
+.note .sub{color:var(--pgm);font-size:12px;margin:0 0 12px}
+.note dl{margin:0;display:grid;grid-template-columns:62px 1fr;gap:9px 10px;font-size:12.5px}
+.note dt{color:var(--pgm)} .note dd{margin:0;color:var(--pgt2)}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.sw i{width:22px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.12);display:inline-block}
+.note .risk{margin-top:12px;padding-top:12px;border-top:1px solid var(--pgl);font-size:12.5px;color:var(--pgt2)}
+.note .risk b{color:#FFB547;font-weight:600}
+
+/* 모션 줄이기 */
+body.nomo *{animation-play-state:paused!important}
+
+/* 공통 상태 색 도우미(각 시안이 자기 토큰으로 재정의) */
+.win{--run:#C8F55A;--warn:#FFB547;--bad:#FF6B6B;--off:#7D8594}
+
+/* ====================================================================
+   A · EMBER GRAPHITE — 계기판. 흑연 + 엠버 1색, 빛 번짐 없음, 선과 면으로만.
+   ==================================================================== */
+.vA{--bg:#111316;--pn:#17191C;--pn2:#1D2026;--ln:rgba(255,255,255,.075);--ln2:rgba(255,255,255,.14);--tx:#E8E6E1;--tx2:#BDBAB3;--mu:#878C95;
+  --acc:#FF7A3D;--acc2:rgba(255,122,61,.16);background:var(--bg);color:var(--tx);font-family:var(--sans);display:flex;flex-direction:column}
+.vA[data-state=stopped],.vA[data-state=cfg]{--acc:#7A8089;--acc2:rgba(122,128,137,.14)}
+.vA[data-state=foreign],.vA[data-state=hash]{--acc:#FFB547;--acc2:rgba(255,181,71,.16)}
+.vA[data-state=starting]{--acc:#FFA06B}
+.a-top{flex:none;height:56px;display:grid;grid-template-columns:230px 1fr 132px;align-items:center;padding-left:18px;border-bottom:1px solid var(--ln)}
+.a-brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em}
+.a-brand small{color:var(--mu);font-weight:500;font-size:11.5px;margin-left:2px}
+.a-mark{width:14px;height:14px;border-radius:3px;background:var(--acc);box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 4px var(--acc);transition:background .6s}
+.a-track{justify-self:center;display:flex;align-items:center;gap:12px;font:500 10.5px/1 var(--mono);letter-spacing:.16em;color:var(--mu)}
+.a-track i{width:54px;height:1px;background:var(--ln2)}
+.a-track span{position:relative;padding:8px 2px;transition:color .4s}
+.a-track span.on{color:var(--tx)}
+.a-track span::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--acc);transform:scaleX(0);transition:transform .45s var(--ease)}
+.a-track span.on::after{transform:scaleX(1)}
+.a-caps{display:flex;align-self:stretch}
+.a-caps button{width:44px;border:0;background:transparent;color:var(--mu)}
+.a-caps button:hover{background:var(--pn2);color:var(--tx)} .a-caps button.x:hover{background:#C9353B;color:#fff}
+.a-ban{flex:none;display:flex;align-items:center;gap:12px;margin:12px 18px 0;padding:9px 12px;border:1px solid var(--acc);border-left-width:4px;border-radius:4px;background:var(--acc2);font-size:12.5px}
+.a-ban p{margin:0;flex:1;color:var(--tx2)} .a-ban b{color:var(--tx)}
+.a-kill{height:26px;padding:0 10px;border-radius:4px;border:1px solid var(--acc);background:transparent;color:var(--tx);font-size:12px;font-weight:600}
+.a-body{flex:1;min-height:0;display:grid;grid-template-columns:300px 1fr;gap:0}
+.a-side{padding:22px 20px;border-right:1px solid var(--ln);display:flex;flex-direction:column;gap:18px}
+.a-word{font:600 44px/1 var(--mono);letter-spacing:-.02em;color:var(--acc);transition:color .6s;font-variant-numeric:tabular-nums}
+.a-ko{color:var(--mu);font-size:13px;margin-top:-10px}
+.a-kv{margin:0;display:grid;grid-template-columns:70px 1fr;gap:7px 10px;font-size:12px}
+.a-kv dt{color:var(--mu);letter-spacing:.1em;font-size:10.5px;padding-top:2px} .a-kv dd{margin:0;color:var(--tx2)}
+.a-ctl{display:flex;border:1px solid var(--ln2);border-radius:6px;overflow:hidden}
+.a-ctl button{flex:1;height:34px;border:0;background:transparent;color:var(--tx);font-weight:600;font-size:12.5px;border-right:1px solid var(--ln2)}
+.a-ctl button:last-child{border-right:0}
+.a-ctl button:not(:disabled):hover{background:var(--pn2)}
+.a-ctl button.pri:not(:disabled){background:var(--acc);color:#141008}
+.a-proc{font-size:11.5px;color:var(--tx2);display:grid;gap:6px;margin-top:auto}
+.a-proc div{display:flex;gap:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-proc span{color:var(--mu);width:38px;flex:none;letter-spacing:.1em;font-size:10.5px;padding-top:1px}
+.a-proc em{font-style:normal;color:var(--acc)}
+.a-main{padding:18px 20px 18px 22px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.a-kpis{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--ln);border-radius:6px;overflow:hidden}
+.a-kpis>div{padding:12px 14px 12px;border-right:1px solid var(--ln);position:relative}
+.a-kpis>div:last-child{border-right:0}
+.a-kpis span{display:block;font:500 10.5px/1 var(--mono);letter-spacing:.14em;color:var(--mu);margin-bottom:10px}
+.a-kpis b{display:block;font:600 26px/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.a-kpis i{position:absolute;left:14px;right:14px;bottom:0;height:2px;background:var(--ln)}
+.a-kpis i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--w,0%);background:var(--acc);transition:width .8s var(--ease)}
+.a-flow{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:0 12px;padding:14px 16px;border:1px solid var(--ln);border-radius:6px;background:var(--pn)}
+.a-flow .n{display:flex;align-items:center;gap:9px;font-weight:600;font-size:12.5px;white-space:nowrap}
+.a-flow .n::before{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid var(--mu);background:transparent}
+.a-flow .n.hot::before{background:var(--acc);border-color:var(--acc)}
+.a-flow .n small{display:block;font:400 11px/1.2 var(--mono);color:var(--mu);margin-top:3px}
+.a-flow .n div{display:flex;flex-direction:column}
+.a-flow .l{height:1px;background:var(--ln2);position:relative;overflow:hidden}
+.a-flow .l::after{content:"";position:absolute;top:-1px;height:3px;width:26px;border-radius:2px;background:var(--acc);left:-26px;animation:aGo 2.2s linear infinite}
+.a-flow .l:nth-of-type(2)::after{animation-delay:-1.1s}
+@keyframes aGo{to{left:100%}}
+.vA:not([data-state=running]):not([data-state=hash]) .a-flow .l::after{animation-play-state:paused;opacity:0}
+.a-two{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1.25fr;gap:16px}
+.a-two section{border:1px solid var(--ln);border-radius:6px;padding:12px 14px;min-height:0;display:flex;flex-direction:column;background:var(--pn)}
+.a-two h3{margin:0 0 10px;font:500 10.5px/1 var(--mono);letter-spacing:.14em;color:var(--mu)}
+.a-chips{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.a-chips span{font-size:11.5px;padding:4px 8px;border:1px solid var(--ln2);border-radius:4px;color:var(--tx2)}
+.a-chips span.on{border-color:var(--acc);color:var(--tx)}
+.a-log{margin:0;flex:1;min-height:0;overflow:hidden;font-size:11.5px;line-height:1.6;color:var(--tx2);white-space:pre}
+.a-log .t{color:var(--mu)} .a-log .e{color:var(--bad)} .a-log .k{color:var(--acc)}
+
+/* ====================================================================
+   B · PAPER — 밝은 종이, 잉크 1색, 세리프 마스트헤드, 도장(stamp)이 상태.
+   ==================================================================== */
+.vB{--bg:#F3EFE6;--pn:#FBF9F4;--ln:#DDD6C7;--ln2:#C9C0AD;--tx:#1B1A17;--tx2:#4C4842;--mu:#7C766B;--acc:#1F4FBF;--acc2:rgba(31,79,191,.08);
+  --serif:'Cambria','Georgia','Times New Roman','Batang',serif;background:var(--bg);color:var(--tx);font-family:var(--sans);display:flex;flex-direction:column;color-scheme:light}
+.vB[data-state=stopped],.vB[data-state=cfg]{--acc:#6E6A62;--acc2:rgba(110,106,98,.08)}
+.vB[data-state=foreign],.vB[data-state=hash]{--acc:#B5471D;--acc2:rgba(181,71,29,.08)}
+.vB[data-state=starting]{--acc:#2F6FD6}
+.b-head{flex:none;display:grid;grid-template-columns:1fr auto 120px;align-items:center;gap:20px;padding:22px 0 16px 34px;border-bottom:2px solid var(--tx);margin:0 34px}
+.b-mast h1{margin:0;font:600 28px/1 var(--serif);letter-spacing:-.01em}
+.b-mast p{margin:6px 0 0;color:var(--mu);font-size:12.5px}
+.b-mast p b{color:var(--tx2);font-weight:500;font-family:var(--mono);font-size:12px}
+.b-stamp{justify-self:end;font:700 20px/1 var(--serif);letter-spacing:.2em;padding:8px 14px 6px 16px;border:2.5px solid var(--acc);border-radius:4px;color:var(--acc);
+  transform:rotate(-5deg);opacity:.88;mix-blend-mode:multiply;transition:color .5s,border-color .5s;position:relative;top:2px}
+.b-stamp::after{content:"";position:absolute;inset:3px;border:1px solid var(--acc);border-radius:2px;opacity:.6}
+.b-caps{display:flex;justify-content:flex-end;gap:2px}
+.b-caps button{width:34px;height:30px;border:0;background:transparent;color:var(--mu);border-radius:4px}
+.b-caps button:hover{background:#E8E2D4;color:var(--tx)} .b-caps button.x:hover{background:#C9353B;color:#fff}
+.b-ban{flex:none;margin:14px 34px 0;padding:9px 14px;border:1px solid var(--acc);border-radius:3px;background:var(--acc2);display:flex;align-items:center;gap:12px;font-size:12.5px}
+.b-ban p{margin:0;flex:1;color:var(--tx2)} .b-ban button{height:26px;padding:0 10px;border-radius:3px;border:1px solid var(--acc);background:var(--pn);color:var(--acc);font-weight:600;font-size:12px}
+.b-grid{flex:1;min-height:0;display:grid;grid-template-columns:96px 1fr;grid-auto-rows:min-content;margin:0 34px;padding-top:4px}
+.b-grid>*{border-bottom:1px solid var(--ln);padding:13px 0}
+.b-lab{font:600 11px/1.5 var(--sans);letter-spacing:.14em;color:var(--mu);text-transform:uppercase;padding-top:16px}
+.b-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap;min-width:0}
+.b-status .b-big{font:600 30px/1 var(--serif);letter-spacing:-.01em;color:var(--acc);transition:color .5s;min-width:150px}
+.b-status .pill{color:var(--mu);font-size:12px;flex:1}
+.b-ctl{display:flex;gap:8px;margin-left:auto}
+.b-ctl button{height:30px;padding:0 14px;border-radius:3px;border:1px solid var(--tx);background:var(--pn);color:var(--tx);font-weight:600;font-size:12.5px}
+.b-ctl button.pri:not(:disabled){background:var(--tx);color:var(--bg)}
+.b-ctl button:not(:disabled):hover{background:#E8E2D4}
+.b-ctl button.pri:not(:disabled):hover{background:#333}
+.b-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:0;width:100%}
+.b-kpi>div{border-left:1px solid var(--ln);padding:0 18px}
+.b-kpi>div:first-child{border-left:0;padding-left:0}
+.b-kpi span{display:block;font-size:11px;letter-spacing:.12em;color:var(--mu);margin-bottom:4px}
+.b-kpi b{font:500 24px/1 var(--mono);color:var(--tx);font-variant-numeric:tabular-nums}
+.b-kpi small{font-size:11px;color:var(--mu);margin-left:4px}
+.b-flow{font-size:13px;color:var(--tx2)}
+.b-flow .arr{color:var(--acc);margin:0 10px;font-weight:600}
+.b-flow em{font-style:normal;color:var(--tx);font-weight:600;border-bottom:2px solid var(--acc);padding-bottom:1px}
+.b-chips span{font-size:12px;color:var(--tx2);margin-right:14px}
+.b-chips span::before{content:"·";margin-right:8px;color:var(--ln2)}
+.b-chips span.on{color:var(--tx);font-weight:600}
+.b-proc{font-size:12px;color:var(--tx2);word-break:break-all}
+.b-proc b{font-weight:600;color:var(--tx)}
+.b-proc b.sha{color:var(--acc)}
+.b-grid .last{border-bottom:0}
+.b-log{margin:0;font-size:11.5px;line-height:1.65;color:var(--tx2);white-space:pre;width:100%;overflow:hidden}
+.b-log .t{color:var(--mu)} .b-log .e{color:#B5471D} .b-log .k{color:var(--acc)}
+.b-foot{position:absolute;left:34px;right:34px;bottom:12px;display:flex;justify-content:space-between;font-size:11px;color:var(--mu)}
+
+/* ====================================================================
+   C · PHOSPHOR — 모노 전용 단말. 인광 녹색 1색, 스캔라인, 괄호 버튼.
+   ==================================================================== */
+.vC{--bg:#050806;--tx:#8CFF98;--tx2:#5FC46D;--mu:#2F6A3A;--ln:rgba(140,255,152,.22);--acc:#8CFF98;--glow:rgba(140,255,152,.35);
+  background:var(--bg);color:var(--tx);font-family:var(--mono);font-size:12.5px;line-height:1.45;padding:22px 26px;display:flex;flex-direction:column;gap:14px}
+.vC[data-state=stopped],.vC[data-state=cfg]{--tx:#9AA69C;--tx2:#6E7A70;--mu:#3C4740;--ln:rgba(154,166,156,.2);--acc:#9AA69C;--glow:transparent}
+.vC[data-state=foreign],.vC[data-state=hash]{--acc:#FFB000;--tx:#FFD27A;--tx2:#C99A3F;--mu:#6B4F12;--ln:rgba(255,176,0,.28);--glow:rgba(255,176,0,.35)}
+.vC[data-state=starting]{--acc:#8CFF98}
+.vC::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.vC::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(120% 90% at 50% 50%,transparent 60%,rgba(0,0,0,.55))}
+.vC>*{position:relative;z-index:4}
+.c-head{display:flex;justify-content:space-between;color:var(--tx2);letter-spacing:.06em}
+.c-head b{color:var(--tx);font-weight:600;text-shadow:0 0 10px var(--glow)}
+.c-rule{height:1px;background:var(--ln)}
+.c-main{display:grid;grid-template-columns:1fr 1fr;gap:18px 36px;flex:1;min-height:0}
+.c-word{font-weight:700;font-size:46px;line-height:1;letter-spacing:.02em;color:var(--acc);text-shadow:0 0 16px var(--glow),0 0 2px var(--glow);transition:color .5s}
+.vC[data-state=starting] .c-word{animation:cBlink 1s steps(2) infinite}
+@keyframes cBlink{50%{opacity:.35}}
+.c-ko{color:var(--tx2);margin-top:6px}
+.c-kv{margin:14px 0 0;display:grid;grid-template-columns:110px 1fr;gap:3px 8px;color:var(--tx2)}
+.c-kv dt::before{content:"> ";color:var(--mu)} .c-kv dd{margin:0;color:var(--tx)}
+.c-kv dd.sha{color:var(--acc)}
+.c-btns{display:flex;gap:14px;margin-top:18px;flex-wrap:wrap}
+.c-btns button{border:0;background:transparent;color:var(--tx);padding:3px 2px;font:inherit;font-weight:600;letter-spacing:.04em}
+.c-btns button:not(:disabled):hover{background:var(--tx);color:var(--bg);text-shadow:none}
+.c-btns button:disabled{color:var(--mu);opacity:1}
+.c-sec{color:var(--tx2);letter-spacing:.08em;margin-bottom:6px}
+.c-bars{display:grid;grid-template-columns:90px 1fr 56px;gap:2px 10px;white-space:pre}
+.c-bars .v{text-align:right;color:var(--tx)} .c-bars .b{color:var(--acc);letter-spacing:.02em}
+.c-flow{margin-top:14px;white-space:pre;color:var(--tx2);line-height:1.35}
+.c-flow b{color:var(--acc);font-weight:600}
+.c-log{margin:12px 0 0;white-space:pre;color:var(--tx2);overflow:hidden}
+.c-log .t{color:var(--mu)} .c-log .e{color:#FF8A7A} .c-log .k{color:var(--tx)}
+.c-prompt{display:flex;gap:8px;color:var(--tx2)}
+.c-prompt b{color:var(--acc);font-weight:600}
+.c-prompt i{display:inline-block;width:8px;height:14px;background:var(--acc);vertical-align:-2px;animation:cCaret 1.1s steps(2) infinite}
+@keyframes cCaret{50%{opacity:0}}
+.c-ban{border:1px solid var(--acc);padding:6px 10px;color:var(--tx);white-space:pre-wrap}
+.c-ban::before{content:"!! ";color:var(--acc);font-weight:700}
+
+/* ====================================================================
+   D · SWITCHGEAR — 배전반. 건메탈 패널, 명판, LED 램프, 로커 스위치, LCD 리드아웃.
+   ==================================================================== */
+.vD{--bg:#25282C;--pn:#2E3137;--pn2:#363A41;--hi:rgba(255,255,255,.08);--sh:rgba(0,0,0,.5);--tag:#E9E4D6;--tagtx:#1D1B16;--lcd:#0E1612;--lcdtx:#9CF0B0;--lcdmu:#3E6E4B;
+  --amber:#FFB000;--green:#3DDC84;--red:#FF4D4D;--ind:'Bahnschrift','Bahnschrift Condensed','Plex KR','Segoe UI',sans-serif;
+  background:radial-gradient(120% 100% at 50% 0%,#2B2E33,#1F2226);color:#D7D9DD;font-family:var(--ind);padding:22px 26px 26px;display:flex;flex-direction:column;gap:16px}
+.vD[data-state=foreign],.vD[data-state=hash]{--lcdtx:#FFD27A;--lcdmu:#6B4F12}
+.vD[data-state=stopped],.vD[data-state=cfg]{--lcdtx:#7E8A82;--lcdmu:#3A403C}
+.screw{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#8D939B,#3C4047 70%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),0 1px 0 var(--hi)}
+.screw::after{content:"";position:absolute;left:5px;top:2px;width:2px;height:8px;background:#1A1C1F;transform:rotate(var(--r,35deg))}
+.screw.tl{left:10px;top:10px} .screw.tr{right:10px;top:10px;--r:-20deg} .screw.bl{left:10px;bottom:10px;--r:70deg} .screw.br{right:10px;bottom:10px;--r:10deg}
+.d-tag{display:inline-block;background:var(--tag);color:var(--tagtx);font:600 10.5px/1 var(--ind);letter-spacing:.18em;text-transform:uppercase;padding:5px 8px 4px;border-radius:2px;
+  box-shadow:0 1px 0 rgba(0,0,0,.6),inset 0 -1px 0 rgba(0,0,0,.12)}
+.d-head{display:flex;justify-content:space-between;align-items:center;padding:0 6px}
+.d-head .d-tag{font-size:12px;padding:7px 12px 6px}
+.d-mods{flex:1;min-height:0;display:grid;grid-template-columns:200px 300px 180px 1fr;gap:14px}
+.d-mod{background:linear-gradient(180deg,var(--pn2),var(--pn));border-radius:6px;box-shadow:inset 0 1px 0 var(--hi),0 6px 18px -8px var(--sh),inset 0 0 0 1px rgba(0,0,0,.45);padding:14px 14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.lamps{display:flex;justify-content:space-around;padding:10px 4px 0}
+.lamp{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#4A5058,#22252A 70%);box-shadow:inset 0 2px 4px rgba(0,0,0,.7),0 1px 0 var(--hi);position:relative;transition:background .4s,box-shadow .4s}
+.lamp::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#15181C;box-shadow:inset 0 1px 2px rgba(0,0,0,.8);transition:background .4s,box-shadow .4s}
+.lamp.lit.run::before{background:radial-gradient(circle at 40% 35%,#C4FFDD,var(--green) 60%);box-shadow:0 0 14px 2px rgba(61,220,132,.55)}
+.lamp.lit.warn::before{background:radial-gradient(circle at 40% 35%,#FFE5A8,var(--amber) 60%);box-shadow:0 0 14px 2px rgba(255,176,0,.55)}
+.lamp.lit.stop::before{background:radial-gradient(circle at 40% 35%,#FFB3B3,var(--red) 60%);box-shadow:0 0 14px 2px rgba(255,77,77,.5)}
+.lamp.blink::before{animation:dBlink .9s steps(2) infinite}
+@keyframes dBlink{50%{filter:brightness(.35)}}
+.lamp-labs{display:flex;justify-content:space-around;font:600 10px/1 var(--ind);letter-spacing:.16em;color:#9AA0A8}
+.d-lamps .mode{margin-top:auto;font:600 11px/1.3 var(--ind);letter-spacing:.14em;color:#B9BEC6;text-align:center;padding-top:10px;border-top:1px solid rgba(0,0,0,.35)}
+.d-lamps .mode b{display:block;font-size:18px;color:#F0F1F3;letter-spacing:.06em;margin-top:4px}
+.lcd{flex:1;background:var(--lcd);border-radius:4px;box-shadow:inset 0 2px 6px rgba(0,0,0,.9),inset 0 0 0 1px rgba(0,0,0,.6),0 1px 0 var(--hi);padding:12px 14px;font-family:var(--mono);color:var(--lcdtx);display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;align-content:start;position:relative;overflow:hidden;transition:color .5s}
+.lcd::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);pointer-events:none}
+.lcd>div span{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--lcdmu);margin-bottom:3px}
+.lcd>div b{display:block;font-size:22px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.lcd .word{grid-column:1/-1;font-size:26px;font-weight:700;letter-spacing:.14em;border-top:1px solid var(--lcdmu);padding-top:10px;margin-top:4px}
+.lcd .word small{display:block;font-size:10px;letter-spacing:.14em;color:var(--lcdmu);font-weight:500;margin-top:6px}
+.rocker{margin:8px auto 0;width:74px;height:124px;border-radius:10px;background:linear-gradient(180deg,#1B1D21,#101215);box-shadow:inset 0 2px 6px rgba(0,0,0,.9),0 1px 0 var(--hi);position:relative;cursor:pointer}
+.rocker span{position:absolute;left:0;right:0;text-align:center;font:700 16px/1 var(--ind);color:#777E88}
+.rocker span:first-child{top:14px} .rocker span:nth-child(2){bottom:14px}
+.rocker i{position:absolute;left:6px;right:6px;height:54px;border-radius:7px;background:linear-gradient(180deg,#5A6068,#3A3F46);box-shadow:0 4px 10px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.18);transition:top .28s var(--spring),background .3s;top:62px}
+.rocker i::after{content:"";position:absolute;left:14px;right:14px;top:50%;height:2px;margin-top:-1px;background:rgba(0,0,0,.5);box-shadow:0 1px 0 rgba(255,255,255,.1)}
+.rocker.on i{top:8px;background:linear-gradient(180deg,#FFC94D,#D08F00)}
+.rocker.on span:first-child{color:#FFE2A3}
+.d-btn{height:34px;border-radius:4px;border:0;background:linear-gradient(180deg,#4A5058,#363A41);color:#E6E8EC;font:600 11.5px/1 var(--ind);letter-spacing:.18em;box-shadow:0 3px 0 #1B1D21,inset 0 1px 0 var(--hi);transition:transform .08s,box-shadow .08s}
+.d-btn:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 #1B1D21,inset 0 1px 0 var(--hi)}
+.d-btn.red:not(:disabled){background:linear-gradient(180deg,#D94C4C,#A83131);color:#fff}
+.d-sw .stack{display:grid;gap:8px;margin-top:auto}
+.d-chips{display:flex;flex-wrap:wrap;gap:6px}
+.d-chips span{font-family:var(--mono);font-size:11px;padding:4px 8px;border-radius:3px;background:#1B1D21;color:#B9BEC6;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),0 1px 0 var(--hi)}
+.d-chips span.on{color:#FFE2A3;box-shadow:inset 0 0 0 1px rgba(255,176,0,.5)}
+.d-log{margin:0;flex:1;min-height:0;background:var(--lcd);border-radius:4px;box-shadow:inset 0 2px 6px rgba(0,0,0,.9),inset 0 0 0 1px rgba(0,0,0,.6);padding:10px 12px;font:11px/1.6 var(--mono);color:var(--lcdtx);white-space:pre;overflow:hidden;transition:color .5s}
+.d-log .t{color:var(--lcdmu)} .d-log .e{color:#FF8A7A} .d-log .k{color:#E7FFEF}
+.d-ban{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 10px;border-radius:4px;background:repeating-linear-gradient(135deg,#FFB000 0 12px,#1A1C1F 12px 24px);color:#1A1C1F;font:600 12px/1.4 var(--ind);letter-spacing:.02em}
+.d-ban p{margin:0;flex:1;background:#FFE2A3;padding:5px 10px;border-radius:2px;color:#1D1B16}
+.d-ban button{height:28px;padding:0 12px;border:0;border-radius:3px;background:#1D1B16;color:#FFE2A3;font:600 11px/1 var(--ind);letter-spacing:.14em}
+
+/* ====================================================================
+   E · STRIP + TRAY — 상시 위 44px 띠와 트레이 팝오버. 색은 점 하나에만.
+   ==================================================================== */
+.vE{--bg:#0E1013;--pn:#15181D;--pn2:#1B1F26;--ln:rgba(255,255,255,.08);--ln2:rgba(255,255,255,.14);--tx:#ECEEF3;--tx2:#C3C8D2;--mu:#8B93A3;--dot:var(--run);
+  background:#1E2229 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='1' cy='1' r='1' fill='rgba(255,255,255,.06)'/%3E%3C/svg%3E");color:var(--tx);font-family:var(--sans)}
+.vE[data-state=stopped],.vE[data-state=cfg]{--dot:var(--off)}
+.vE[data-state=foreign],.vE[data-state=hash]{--dot:var(--warn)}
+.vE[data-state=starting]{--dot:#5CD6FF}
+.e-wall{position:absolute;left:30px;top:26px;color:rgba(255,255,255,.28);font-size:12px;letter-spacing:.08em}
+.e-strip{position:absolute;left:50%;top:60px;transform:translateX(-50%);height:44px;display:flex;align-items:center;gap:16px;padding:0 10px 0 14px;border-radius:10px;background:rgba(14,16,19,.92);border:1px solid var(--ln2);box-shadow:0 18px 40px -16px rgba(0,0,0,.8);backdrop-filter:blur(10px);white-space:nowrap;font-size:12px}
+.e-dot{width:9px;height:9px;border-radius:50%;background:var(--dot);flex:none;transition:background .5s;position:relative}
+.vE[data-state=running] .e-dot::after,.vE[data-state=hash] .e-dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--dot);animation:ePing 2.2s var(--ease) infinite}
+@keyframes ePing{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.e-strip b{font-weight:600;letter-spacing:.04em}
+.e-strip .m{font-family:var(--mono);color:var(--tx2)}
+.e-strip .m em{font-style:normal;color:var(--tx);font-weight:600}
+.e-strip .sep{width:1px;height:16px;background:var(--ln2)}
+.e-strip .sp{flex:1;min-width:14px}
+.e-strip button{width:30px;height:30px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--tx2);font-size:13px}
+.e-strip button:not(:disabled):hover{background:var(--pn2);border-color:var(--ln2);color:var(--tx)}
+.e-pop{position:absolute;right:30px;bottom:66px;width:304px;border-radius:14px;background:var(--pn);border:1px solid var(--ln2);box-shadow:0 30px 70px -20px rgba(0,0,0,.85);padding:14px 14px 10px;display:flex;flex-direction:column;gap:12px}
+.e-pop::after{content:"";position:absolute;right:22px;bottom:-7px;width:12px;height:12px;background:var(--pn);border-right:1px solid var(--ln2);border-bottom:1px solid var(--ln2);transform:rotate(45deg)}
+.e-ph{display:flex;align-items:center;gap:12px}
+.e-ph .e-dot{width:12px;height:12px}
+.e-ph b{display:block;font-size:14px;font-weight:600}
+.e-ph small{display:block;color:var(--mu);font-size:11.5px;margin-top:2px}
+.e-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.e-kpis div{background:rgba(0,0,0,.25);border:1px solid var(--ln);border-radius:9px;padding:8px 9px}
+.e-kpis span{display:block;font-size:9.5px;letter-spacing:.14em;color:var(--mu);margin-bottom:5px}
+.e-kpis b{font:600 16px/1 var(--mono);font-variant-numeric:tabular-nums}
+.e-ctl{display:flex;gap:6px}
+.e-ctl button{flex:1;height:32px;border-radius:9px;border:1px solid var(--ln2);background:var(--pn2);color:var(--tx);font-weight:600;font-size:12.5px}
+.e-ctl button.pri:not(:disabled){background:var(--tx);color:#0E1013;border-color:transparent}
+.e-ctl button:not(:disabled):hover{border-color:rgba(255,255,255,.3)}
+.e-tg{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--ln)}
+.e-tg label{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--tx2)}
+.e-tg .sw2{width:34px;height:20px;border-radius:999px;background:var(--pn2);border:1px solid var(--ln2);position:relative;cursor:pointer;transition:background .25s}
+.e-tg .sw2::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--mu);transition:transform .25s var(--spring),background .25s}
+.e-tg .sw2.on{background:var(--tx)} .e-tg .sw2.on::after{transform:translateX(14px);background:#0E1013}
+.e-foot{display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--ln);font-size:12px;color:var(--mu)}
+.e-foot span:hover{color:var(--tx);cursor:pointer}
+.e-bar{position:absolute;left:0;right:0;bottom:0;height:48px;background:rgba(18,20,24,.96);border-top:1px solid var(--ln2);display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:0 18px;font-size:12px;color:var(--tx2)}
+.e-bar .ico{width:24px;height:24px;border-radius:6px;background:var(--pn2);border:1px solid var(--ln2);display:grid;place-items:center}
+.e-bar .ico i{width:8px;height:8px;border-radius:50%;background:var(--dot);transition:background .5s}
+.e-bar .clock{font-family:var(--mono);margin-left:8px}
+.e-ban{position:absolute;left:50%;top:116px;transform:translateX(-50%);padding:8px 12px;border-radius:9px;background:rgba(14,16,19,.94);border:1px solid var(--dot);font-size:12px;color:var(--tx2);max-width:560px;display:flex;gap:10px;align-items:center}
+.e-ban p{margin:0} .e-ban button{height:24px;padding:0 9px;border-radius:6px;border:1px solid var(--dot);background:transparent;color:var(--tx);font-size:11.5px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="doc">
+    <h1>FpProxyManager — 디자인 대안 5종</h1>
+    <p>지금 출하된 UI(라임·시안, 오로라, 글래스)와 <b>다른 방향</b>만 모았습니다. 다섯 시안 모두 같은 정보 구조(상태·포트·PID·업타임 / Start·Stop·Restart / CONNECT·오류·h2·호스트 / 경로 / 라우팅 / 로그 / 설정)를 다른 언어로 말합니다. 상단의 상태 버튼은 모든 시안에 동시에 적용됩니다. 모션 예시는 <a href="motion-gallery.html">motion-gallery.html</a>.</p>
+  </header>
+
+  <div class="top">
+    <span class="lab">시안</span>
+    <div class="seg" id="vseg">
+      <button data-v="A" aria-pressed="true"><b style="--sw:#FF7A3D"></b>A · Ember Graphite</button>
+      <button data-v="B" aria-pressed="false"><b style="--sw:#F3EFE6"></b>B · Paper</button>
+      <button data-v="C" aria-pressed="false"><b style="--sw:#8CFF98"></b>C · Phosphor</button>
+      <button data-v="D" aria-pressed="false"><b style="--sw:#FFB000"></b>D · Switchgear</button>
+      <button data-v="E" aria-pressed="false"><b style="--sw:#C3C8D2"></b>E · Strip + Tray</button>
+    </div>
+    <span class="lab">상태</span>
+    <div class="seg st" id="sseg">
+      <button data-s="running" aria-pressed="true">RUNNING</button>
+      <button data-s="starting" aria-pressed="false">STARTING</button>
+      <button data-s="stopped" aria-pressed="false">STOPPED</button>
+      <button data-s="foreign" aria-pressed="false">FOREIGN</button>
+      <button data-s="hash" aria-pressed="false">HASH ≠</button>
+      <button data-s="cfg" aria-pressed="false">미설정</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="nomo"> 모션 줄이기</label>
+  </div>
+
+  <div class="stage">
+    <div class="holder" id="holder">
+      <div class="frame" id="frame">
+
+        <!-- ================= A · EMBER GRAPHITE ================= -->
+        <div class="win vA" data-v="A" data-state="running">
+          <div class="a-top">
+            <div class="a-brand"><i class="a-mark"></i>fp·proxy<small>manager</small></div>
+            <div class="a-track"><span data-stop="stopped">STOPPED</span><i></i><span data-stop="starting">STARTING</span><i></i><span data-stop="running" class="on">RUNNING</span></div>
+            <div class="a-caps"><button>–</button><button>▢</button><button class="x">✕</button></div>
+          </div>
+          <div class="a-ban ban" data-ban hidden><p data-f="banner"></p><button class="a-kill" data-act="kill">프로세스 종료</button></div>
+          <div class="a-body">
+            <aside class="a-side">
+              <div>
+                <div class="a-word" data-f="word">RUNNING</div>
+              </div>
+              <div class="a-ko" data-f="ko">실행 중</div>
+              <dl class="a-kv mono"><dt>LISTEN</dt><dd>127.0.0.1:8090</dd><dt>PID</dt><dd data-f="pid">18244</dd><dt>UPTIME</dt><dd data-f="up">02:14:33</dd><dt>PRESET</dt><dd>chrome158 · h2</dd></dl>
+              <div class="a-ctl"><button class="pri" data-act="start">Start</button><button data-act="stop">Stop</button><button data-act="restart">Restart</button></div>
+              <div class="a-proc mono">
+                <div><span>EXE</span>bin\impersonate-proxy.exe</div>
+                <div><span>SHA</span><em data-f="sha">3f9c 71ab … a71e</em></div>
+                <div><span>YAML</span>run\imp\pentest.yaml</div>
+                <div><span>LOG</span>run\imp\stderr.log</div>
+              </div>
+            </aside>
+            <main class="a-main">
+              <div class="a-kpis">
+                <div><span>CONNECT</span><b data-f="conn">1,284</b><i data-bar="conn" style="--w:72%"></i></div>
+                <div><span>오류</span><b data-f="err">0</b><i data-bar="err" style="--w:0%"></i></div>
+                <div><span>H2 비율</span><b data-f="h2">96%</b><i data-bar="h2" style="--w:96%"></i></div>
+                <div><span>호스트</span><b data-f="hosts">12</b><i data-bar="hosts" style="--w:40%"></i></div>
+              </div>
+              <div class="a-flow">
+                <span class="n"><div>Burp Suite<small>upstream → 127.0.0.1:8090</small></div></span><i class="l"></i>
+                <span class="n hot"><div>impersonate-proxy<small>chrome158 · JA4 t13d1517h2</small></div></span><i class="l"></i>
+                <span class="n"><div>upstream<small data-f="hostsTxt">12 hosts · h2 96%</small></div></span>
+              </div>
+              <div class="a-two">
+                <section><h3>BURP 업스트림 규칙</h3><div class="a-chips mono"><span class="on">*.example.net</span><span class="on">*.example.com</span><span>*.store.market.test</span><span class="on">*.shop.test</span><span>*.mall.test</span><span>+ 7</span></div></section>
+                <section><h3>STDERR.LOG · TAIL</h3><pre class="a-log mono"><span class="t">15:41:02</span> CONNECT www.example.net:443 <span class="k">h2</span> 212ms
+<span class="t">15:41:02</span> CONNECT api.example.com:443 <span class="k">h2</span> 188ms
+<span class="t">15:41:03</span> CONNECT img.example.net:443 <span class="k">h2</span> 97ms
+<span class="t">15:41:05</span> CONNECT store.market.test:443 <span class="e">429</span> upstream
+<span class="t">15:41:05</span> CONNECT www.shop.test:443 <span class="k">h2</span> 231ms
+<span class="t">15:41:06</span> CONNECT m.shop.test:443 <span class="k">h2</span> 174ms</pre></section>
+              </div>
+            </main>
+          </div>
+        </div>
+
+        <!-- ================= B · PAPER ================= -->
+        <div class="win vB" data-v="B" data-state="running" hidden>
+          <header class="b-head">
+            <div class="b-mast"><h1>FpProxyManager</h1><p>impersonate-proxy 관리 · <b>127.0.0.1:8090</b> · chrome158 · 2026-12-08</p></div>
+            <div class="b-stamp" data-f="word">RUNNING</div>
+            <div class="b-caps"><button>–</button><button>▢</button><button class="x">✕</button></div>
+          </header>
+          <div class="b-ban ban" data-ban hidden><p data-f="banner"></p><button data-act="kill">프로세스 종료</button></div>
+          <div class="b-grid">
+            <div class="b-lab">상태</div>
+            <div class="b-row b-status"><span class="b-big" data-f="ko">실행 중</span><span class="pill mono" data-f="pill">PID 18244 · 가동 02:14:33</span>
+              <div class="b-ctl"><button class="pri" data-act="start">Start</button><button data-act="stop">Stop</button><button data-act="restart">Restart</button></div></div>
+            <div class="b-lab">지표</div>
+            <div class="b-row b-kpi">
+              <div><span>CONNECT</span><b data-f="conn">1,284</b></div>
+              <div><span>오류</span><b data-f="err">0</b></div>
+              <div><span>H2 비율</span><b data-f="h2">96%</b></div>
+              <div><span>호스트</span><b data-f="hosts">12</b><small>최근 5분</small></div>
+            </div>
+            <div class="b-lab">경로</div>
+            <div class="b-row b-flow mono">Burp Suite <span class="arr">→</span> <em>impersonate-proxy :8090</em> <span class="arr">→</span> <span data-f="hostsTxt">12 hosts · h2 96%</span></div>
+            <div class="b-lab">라우팅</div>
+            <div class="b-row b-chips mono"><span class="on">*.example.net</span><span class="on">*.example.com</span><span>*.store.market.test</span><span class="on">*.shop.test</span><span>*.mall.test</span><span>외 7</span></div>
+            <div class="b-lab">프로세스</div>
+            <div class="b-row b-proc mono">PID <b data-f="pid">18244</b> · SHA-256 <b class="sha" data-f="sha">3f9c71ab…a71e</b> · bin\impersonate-proxy.exe · run\imp\pentest.yaml · watchdog <b>on</b> · 로그온 자동실행 <b>off</b></div>
+            <div class="b-lab last">로그</div>
+            <div class="b-row last"><pre class="b-log mono"><span class="t">15:41:02</span>  CONNECT  www.example.net:443         <span class="k">h2</span>  212ms
+<span class="t">15:41:02</span>  CONNECT  api.example.com:443     <span class="k">h2</span>  188ms
+<span class="t">15:41:05</span>  CONNECT  store.market.test:443    <span class="e">429</span>  upstream
+<span class="t">15:41:05</span>  CONNECT  www.shop.test:443         <span class="k">h2</span>  231ms</pre></div>
+          </div>
+          <div class="b-foot"><span>FpProxyManager 0.1.0</span><span>%LocalAppData%\FpProxyManager</span></div>
+        </div>
+
+        <!-- ================= C · PHOSPHOR ================= -->
+        <div class="win vC" data-v="C" data-state="running" hidden>
+          <div class="c-head"><span><b>fp·proxy</b> manager 0.1.0</span><span>127.0.0.1:8090 · chrome158</span></div>
+          <div class="c-rule"></div>
+          <div class="c-ban ban" data-ban hidden><span data-f="banner"></span></div>
+          <div class="c-main">
+            <div>
+              <div class="c-word" data-f="word">RUNNING</div>
+              <div class="c-ko" data-f="ko">실행 중</div>
+              <dl class="c-kv"><dt>pid</dt><dd data-f="pid">18244</dd><dt>uptime</dt><dd data-f="up">02:14:33</dd><dt>exe</dt><dd>bin\impersonate-proxy.exe</dd><dt>sha256</dt><dd class="sha" data-f="sha">3f9c71ab…a71e</dd><dt>config</dt><dd>run\imp\pentest.yaml</dd><dt>watchdog</dt><dd>on · 2s 5s 15s</dd></dl>
+              <div class="c-btns"><button data-act="start">[ START ]</button><button data-act="stop">[ STOP ]</button><button data-act="restart">[ RESTART ]</button><button data-act="kill">[ KILL FOREIGN ]</button></div>
+            </div>
+            <div>
+              <div class="c-sec">-- metrics ---------------------------</div>
+              <div class="c-bars">
+                <span>CONNECT</span><span class="b" data-cbar="conn">████████████████████▒▒▒▒▒▒▒▒</span><span class="v" data-f="conn">1,284</span>
+                <span>ERROR</span><span class="b" data-cbar="err">░░░░░░░░░░░░░░░░░░░░░░░░░░░░</span><span class="v" data-f="err">0</span>
+                <span>H2 RATIO</span><span class="b" data-cbar="h2">███████████████████████████░</span><span class="v" data-f="h2">96%</span>
+                <span>HOSTS</span><span class="b" data-cbar="hosts">███████████░░░░░░░░░░░░░░░░░</span><span class="v" data-f="hosts">12</span>
+              </div>
+              <div class="c-flow">burp:8080 ──▶ <b>fp:8090</b> ──▶ upstream (<span data-f="hosts">12</span> hosts)
+rules  *.example.net  *.example.com  *.shop.test  +9</div>
+              <div class="c-sec" style="margin-top:14px">-- stderr.log ------------------------</div>
+              <pre class="c-log"><span class="t">15:41:02</span> CONNECT www.example.net:443 <span class="k">h2</span> 212ms
+<span class="t">15:41:02</span> CONNECT api.example.com:443 <span class="k">h2</span> 188ms
+<span class="t">15:41:05</span> CONNECT store.market.test:443 <span class="e">429</span>
+<span class="t">15:41:05</span> CONNECT www.shop.test:443 <span class="k">h2</span> 231ms</pre>
+            </div>
+          </div>
+          <div class="c-rule"></div>
+          <div class="c-prompt"><b>fp&gt;</b><span>status --json</span><i></i></div>
+        </div>
+
+        <!-- ================= D · SWITCHGEAR ================= -->
+        <div class="win vD" data-v="D" data-state="running" hidden>
+          <i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
+          <div class="d-head"><span class="d-tag">FP-PROXY · MANAGER UNIT 01</span><span class="d-tag">LISTEN 127.0.0.1 : 8090 · CHROME158</span></div>
+          <div class="d-ban ban" data-ban hidden><p data-f="banner"></p><button data-act="kill">KILL FOREIGN</button></div>
+          <div class="d-mods">
+            <section class="d-mod d-lamps">
+              <span class="d-tag">Status</span>
+              <div class="lamps"><i class="lamp run lit" data-lamp="run"></i><i class="lamp warn" data-lamp="warn"></i><i class="lamp stop" data-lamp="stop"></i></div>
+              <div class="lamp-labs"><span>RUN</span><span>WARN</span><span>STOP</span></div>
+              <div class="mode">MODE<b data-f="word">RUNNING</b></div>
+            </section>
+            <section class="d-mod d-lcd">
+              <span class="d-tag">Readout</span>
+              <div class="lcd">
+                <div><span>CONNECT</span><b data-f="conn">1284</b></div>
+                <div><span>ERROR</span><b data-f="err">0</b></div>
+                <div><span>H2 RATIO</span><b data-f="h2">96%</b></div>
+                <div><span>HOSTS</span><b data-f="hosts">12</b></div>
+                <div class="word"><span data-f="word">RUNNING</span><small>PID <span data-f="pid">18244</span> · UP <span data-f="up">02:14:33</span> · SHA <span data-f="sha">3f9c…a71e</span></small></div>
+              </div>
+            </section>
+            <section class="d-mod d-sw">
+              <span class="d-tag">Power</span>
+              <div class="rocker on" id="rocker"><span>I</span><span>O</span><i></i></div>
+              <div class="stack"><button class="d-btn" data-act="restart">RESTART</button><button class="d-btn red" data-act="kill">KILL FOREIGN</button></div>
+            </section>
+            <section class="d-mod d-route">
+              <span class="d-tag">Routing · Burp upstream</span>
+              <div class="d-chips"><span class="on">*.example.net</span><span class="on">*.example.com</span><span>*.store.market.test</span><span class="on">*.shop.test</span><span>*.mall.test</span><span>+7</span></div>
+              <span class="d-tag">Log · stderr</span>
+              <pre class="d-log"><span class="t">15:41:02</span> CONNECT www.example.net:443 <span class="k">h2</span> 212ms
+<span class="t">15:41:02</span> CONNECT api.example.com:443 <span class="k">h2</span> 188ms
+<span class="t">15:41:03</span> CONNECT img.example.net:443 <span class="k">h2</span> 97ms
+<span class="t">15:41:05</span> CONNECT store.market.test:443 <span class="e">429</span> upstream
+<span class="t">15:41:05</span> CONNECT www.shop.test:443 <span class="k">h2</span> 231ms</pre>
+            </section>
+          </div>
+        </div>
+
+        <!-- ================= E · STRIP + TRAY ================= -->
+        <div class="win vE" data-v="E" data-state="running" hidden>
+          <div class="e-wall">바탕화면 · 띠는 항상 위, 팝오버는 트레이 아이콘 클릭</div>
+          <div class="e-strip">
+            <i class="e-dot"></i><b data-f="word">RUNNING</b>
+            <span class="sep"></span><span class="m">:8090</span><span class="m">chrome158</span>
+            <span class="sep"></span><span class="m"><em data-f="conn">1,284</em> CONNECT</span><span class="m"><em data-f="err">0</em> err</span><span class="m"><em data-f="h2">96%</em> h2</span>
+            <span class="sep"></span><span class="m" data-f="up">02:14:33</span>
+            <span class="sp"></span>
+            <button data-act="start" title="Start">▶</button><button data-act="stop" title="Stop">■</button><button data-act="restart" title="Restart">↻</button><button title="더 보기">⋯</button>
+          </div>
+          <div class="e-ban ban" data-ban hidden><p data-f="banner"></p><button data-act="kill">종료</button></div>
+          <div class="e-pop">
+            <div class="e-ph"><i class="e-dot"></i><div><b data-f="ko">실행 중</b><small class="mono" data-f="pill">PID 18244 · 127.0.0.1:8090</small></div></div>
+            <div class="e-kpis mono"><div><span>CONNECT</span><b data-f="conn">1,284</b></div><div><span>ERR</span><b data-f="err">0</b></div><div><span>H2</span><b data-f="h2">96%</b></div><div><span>HOSTS</span><b data-f="hosts">12</b></div></div>
+            <div class="e-ctl"><button class="pri" data-act="start">Start</button><button data-act="stop">Stop</button><button data-act="restart">Restart</button></div>
+            <div class="e-tg"><label><span>Watchdog</span><i class="sw2 on"></i></label><label><span>로그온 자동실행 · --tray --start</span><i class="sw2"></i></label></div>
+            <div class="e-foot"><span>매니저 열기</span><span>stderr.log</span><span>pentest.yaml</span><span>종료</span></div>
+          </div>
+          <div class="e-bar"><span>▲</span><span class="ico"><i></i></span><span>한</span><span class="clock">15:42</span></div>
+        </div>
+
+      </div>
+    </div>
+
+    <aside class="note" id="note"></aside>
+  </div>
+</div>
+
+<script>
+const ST={
+  running:{word:'RUNNING',ko:'실행 중',pill:'PID 18244 · 127.0.0.1:8090',pid:'18244',up:'02:14:33',conn:'1,284',err:'0',h2:'96%',hosts:'12',hostsTxt:'12 hosts · h2 96%',sha:'3f9c71ab…a71e',banner:null,bars:{conn:.72,err:0,h2:.96,hosts:.4}},
+  starting:{word:'STARTING',ko:'기동 중',pill:'프로세스 기동 · 포트 대기',pid:'18301',up:'00:00:02',conn:'0',err:'0',h2:'—',hosts:'0',hostsTxt:'대기 중',sha:'3f9c71ab…a71e',banner:null,bars:{conn:0,err:0,h2:0,hosts:0}},
+  stopped:{word:'STOPPED',ko:'정지',pill:'포트 8090 비어 있음',pid:'—',up:'—',conn:'—',err:'—',h2:'—',hosts:'—',hostsTxt:'—',sha:'3f9c71ab…a71e',banner:null,bars:{conn:0,err:0,h2:0,hosts:0}},
+  foreign:{word:'FOREIGN',ko:'다른 프로세스',pill:'8090 을 다른 프로세스가 점유',pid:'9120',up:'—',conn:'—',err:'—',h2:'—',hosts:'—',hostsTxt:'—',sha:'—',banner:'포트 8090 소유자가 등록된 impersonate-proxy.exe 가 아닙니다 — python.exe (PID 9120, C:\\Python313\\python.exe). 등록 경로 정확일치가 아니면 매니저는 끄지 않습니다.',bars:{conn:0,err:0,h2:0,hosts:0}},
+  hash:{word:'RUNNING',ko:'해시 불일치',pill:'실행 중 · SHA-256 ≠ 등록값',pid:'18244',up:'00:03:11',conn:'96',err:'0',h2:'94%',hosts:'4',hostsTxt:'4 hosts · h2 94%',sha:'b81e02cd…40f7 ≠',banner:'실행 파일 SHA-256 이 처음 등록한 값과 다릅니다. impersonate-proxy 를 업데이트했다면 「해시 재등록」, 아니면 파일을 확인하세요.',bars:{conn:.1,err:0,h2:.94,hosts:.15}},
+  cfg:{word:'SETUP',ko:'미설정',pill:'fp-proxy 폴더 미지정',pid:'—',up:'—',conn:'—',err:'—',h2:'—',hosts:'—',hostsTxt:'—',sha:'—',banner:'fp-proxy 폴더(bin\\impersonate-proxy.exe 와 run\\imp\\pentest.yaml 이 있는 곳)를 지정하면 시작합니다.',bars:{conn:0,err:0,h2:0,hosts:0}}
+};
+const ACT={start:['stopped'],stop:['running','hash','starting'],restart:['running','hash'],kill:['foreign']};
+const NOTES={
+  A:{t:'A · Ember Graphite',s:'계기판. 흑연 면 + 엠버 1색. 빛 번짐·그라데이션·반투명 없음, 선과 면으로만 위계를 만든다.',pal:['#111316','#17191C','#E8E6E1','#878C95','#FF7A3D','#FFB547'],
+     type:'Plex KR(UI) · Plex Mono(데이터·상태어 44px). 숫자는 tabular.',sig:'상단 중앙 상태 트랙 STOPPED ─ STARTING ─ RUNNING. 현재 정거장만 엠버 밑줄. 상태색이 바뀌면 트랙·KPI 바·흐름 점이 한 색으로 같이 바뀐다.',
+     risk:'<b>판정</b> 가장 안전한 대안. 현재 UI 사용자가 이질감 없이 넘어온다. 위험은 “밋밋함” — 엠버가 운동(흐름 점 1개·밑줄)으로만 움직이게 해 과하지 않게 유지.'},
+  B:{t:'B · Paper',s:'밝은 종이와 잉크. 세리프 마스트헤드, 얇은 괘선, 숫자는 오른쪽 정렬. 상태는 도장(stamp)으로 찍는다.',pal:['#F3EFE6','#FBF9F4','#1B1A17','#7C766B','#1F4FBF','#B5471D'],
+     type:'Cambria/Georgia(마스트헤드·상태어·도장) · Plex KR(본문) · Plex Mono(데이터).',sig:'우상단 기울어진 도장. RUNNING 은 잉크 파랑, STOPPED 는 회색, FOREIGN/HASH 는 녹슨 주황. 종이 질감은 넣지 않는다(위조 느낌).',
+     risk:'<b>판정</b> 어두운 Burp·터미널 옆에서 눈에 띄는 유일한 밝은 창이 된다 — 장점이자 단점. 야간 작업이 많으면 피로. 배전반·단말 같은 비유 없이 “문서”라서 가장 조용하다.'},
+  C:{t:'C · Phosphor',s:'모노 전용 단말. 색은 인광 1색(정상 녹색 / 경고 앰버 / 정지 회색), 스캔라인과 비네트, 대괄호 버튼.',pal:['#050806','#8CFF98','#5FC46D','#2F6A3A','#FFB000','#9AA69C'],
+     type:'Plex Mono 단일. 상태어 46px 볼드 + 글로우(이 시안에서 유일하게 허용한 번짐).',sig:'KPI 를 블록 글리프 막대(█▒░)로. 하단 프롬프트 fp&gt; 와 커서 깜빡임이 “살아있음”의 유일한 상시 모션.',
+     risk:'<b>판정</b> 가장 호불호가 갈린다. 한글 라벨이 모노 폴백으로 거칠어질 수 있어 라벨을 영문 키워드로 통일했다. 스캔라인은 RDP 소프트웨어 렌더에서 모아레 가능 — 끄는 토글 필요.'},
+  D:{t:'D · Switchgear',s:'배전반. 건메탈 패널 위에 명판·LED 램프·로커 스위치·LCD 리드아웃을 모듈로 배치. 상태는 램프 3개와 스위치 위치가 말한다.',pal:['#25282C','#2E3137','#E9E4D6','#0E1612','#9CF0B0','#FFB000'],
+     type:'Bahnschrift(명판·대문자·자간 .18em) · Plex Mono(LCD 리드아웃).',sig:'로커 스위치 I/O. 켜지면 앰버로 올라가고, FOREIGN 이면 WARN 램프가 깜빡이며 사선 경고띠가 뜬다. 나사 4개는 장식이 아니라 “고정된 패널”이라는 신호.',
+     risk:'<b>판정</b> 가장 “물건” 같다. 과하기 쉬운 방향이라 광택·반사는 LED 코어와 스위치 윗면 두 곳에만. 글자가 작아 1000px 미만 창에서는 모듈을 2행으로 접어야 한다.'},
+  E:{t:'E · Strip + Tray',s:'창을 없앤다. 44px 띠(항상 위)와 트레이 팝오버 두 표면만. 색은 상태 점 하나에만 쓰고 나머지는 무채색.',pal:['#0E1013','#15181D','#ECEEF3','#8B93A3','#C8F55A','#FFB547'],
+     type:'Plex KR · Plex Mono. 띠는 12px 한 줄, 팝오버는 KPI 4칸 + 버튼 3개 + 토글 2개.',sig:'상태 점의 링 핑(실행 중에만). 띠는 Burp 창 위에 얹혀 있어도 방해가 없을 높이로.',
+     risk:'<b>판정</b> 매니저가 “보는 도구”가 아니라 “확인하는 도구”라는 전제. 로그·라우팅 상세는 「매니저 열기」로 넘긴다. 띠 폭이 좁은 모니터에서 KPI 를 하나씩 숨기는 규칙이 필요.'}
+};
+const frame=document.getElementById('frame'),holder=document.getElementById('holder');
+function fit(){const s=Math.min(1,holder.clientWidth/1000);frame.style.transform='scale('+s+')';holder.style.height=(640*s)+'px'}
+addEventListener('resize',fit);fit();
+function blockBar(p){const n=28,f=Math.round(p*n);return '█'.repeat(f)+(p>0?'▒':'░').repeat(n-f)}
+function apply(s){
+  const d=ST[s];
+  document.querySelectorAll('.win').forEach(w=>{
+    w.dataset.state=s;
+    w.querySelectorAll('[data-f]').forEach(el=>{const k=el.dataset.f;if(k in d&&k!=='banner')el.textContent=d[k];});
+    const ban=w.querySelector('[data-ban]');if(ban){ban.hidden=!d.banner;const p=ban.querySelector('[data-f=banner]');if(p)p.textContent=d.banner||'';}
+    w.querySelectorAll('[data-act]').forEach(b=>b.disabled=!ACT[b.dataset.act].includes(s));
+    w.querySelectorAll('[data-stop]').forEach(t=>t.classList.toggle('on',t.dataset.stop===(s==='hash'?'running':s)));
+    w.querySelectorAll('[data-bar]').forEach(b=>b.style.setProperty('--w',Math.round(d.bars[b.dataset.bar]*100)+'%'));
+    w.querySelectorAll('[data-cbar]').forEach(b=>b.textContent=blockBar(d.bars[b.dataset.cbar]));
+    w.querySelectorAll('.a-chips span.on,.b-chips span.on,.d-chips span.on').forEach(c=>c.style.opacity=(s==='stopped'||s==='cfg'||s==='foreign')?.45:1);
+  });
+  // D lamps + rocker
+  const run=document.querySelector('[data-lamp=run]'),warn=document.querySelector('[data-lamp=warn]'),stop=document.querySelector('[data-lamp=stop]'),rk=document.getElementById('rocker');
+  run.classList.toggle('lit',s==='running'||s==='hash'||s==='starting');
+  warn.classList.toggle('lit',s==='foreign'||s==='hash'||s==='cfg');warn.classList.toggle('blink',s==='foreign');
+  stop.classList.toggle('lit',s==='stopped'||s==='foreign'||s==='cfg');
+  rk.classList.toggle('on',s==='running'||s==='hash'||s==='starting');
+  document.querySelectorAll('#sseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));
+}
+function show(v){
+  document.querySelectorAll('.win').forEach(w=>w.hidden=w.dataset.v!==v);
+  document.querySelectorAll('#vseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  const n=NOTES[v];document.getElementById('note').innerHTML=
+    `<h2>${n.t}</h2><p class="sub">${n.s}</p><dl><dt>팔레트</dt><dd><div class="sw">${n.pal.map(c=>`<i style="background:${c}"></i>`).join('')}</div></dd><dt>서체</dt><dd>${n.type}</dd><dt>시그니처</dt><dd>${n.sig}</dd></dl><div class="risk">${n.risk}</div>`;
+}
+document.getElementById('vseg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+document.getElementById('sseg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)apply(b.dataset.s)});
+document.getElementById('nomo').addEventListener('change',e=>document.body.classList.toggle('nomo',e.target.checked));
+// 데모 상호작용: 버튼·로커가 상태를 바꾼다
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');if(a&&!a.disabled){const m={start:'starting',stop:'stopped',restart:'starting',kill:'stopped'};apply(m[a.dataset.act]);if(a.dataset.act==='start'||a.dataset.act==='restart')setTimeout(()=>apply('running'),1400);return;}
+  if(e.target.closest('#rocker')){const on=document.getElementById('rocker').classList.contains('on');if(on)apply('stopped');else{apply('starting');setTimeout(()=>apply('running'),1400);}}
+  const sw=e.target.closest('.sw2');if(sw)sw.classList.toggle('on');
+});
+show('A');apply('running');
+</script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FpProxyManager — B안 WinForms 직접 그리기 (재현)</title>
+<style>
+/* WinForms 재현 규칙
+   - 글꼴: GDI TextRenderer · Segoe UI 9pt(=12px) · Cascadia Mono 9pt. 가변 굵기/Pretendard 없음(Semibold 고정 1종)
+   - 반투명·블러·글로우·color-mix 그라디언트 없음 → 단색 면 + 1px 선
+   - transition 없음: 색·상태는 즉시 전환. 움직임은 System.Windows.Forms.Timer(100ms) 틱 단위
+   - 표는 ListView(Details) 모양: 열 머리글 + 행 30px, 막대는 OwnerDraw 셀 */
+:root{
+  --bg:#0D0F13; --surf:#14171C; --sunk:#0A0C10; --hdr:#1A1E24;
+  --line:#23272F; --line2:#2E333C;
+  --tx:#E6E8EE; --tx2:#BDC2CC; --mut:#8B93A3;
+  --lime:#C8F55A; --cyan:#5CD6FF; --amber:#FFB547; --coral:#FF6B6B;
+  --sig:var(--lime);
+  --ui:'Segoe UI','Malgun Gothic',sans-serif;
+  --mono:'Cascadia Mono',Consolas,'Malgun Gothic',monospace;
+}
+[data-state=stopped]{--sig:#7D8594}
+[data-state=foreign],[data-state=hash]{--sig:var(--amber)}
+[data-state=starting]{--sig:var(--cyan)}
+*{box-sizing:border-box;transition:none!important}
+html,body{margin:0;background:#07080B;color:var(--tx);font:12px/1.4 var(--ui)}
+body{display:flex;justify-content:center;padding:28px 24px 60px}
+.embed body{padding:0;background:var(--bg);display:block}
+.embed .win{width:100%;border:0}
+.mono{font-family:var(--mono)}
+button{font:12px var(--ui);color:var(--tx);cursor:default}
+.win{width:min(1280px,100%);background:var(--bg);border:1px solid var(--line2);user-select:none}
+
+.titlebar{height:36px;display:flex;align-items:center;gap:10px;padding-left:12px;background:#0B0D10;border-bottom:1px solid var(--line)}
+.titlebar b{font-weight:600}
+.titlebar small{color:var(--mut)}
+.pill{margin:0 auto;display:inline-flex;align-items:center;gap:7px;padding:2px 10px;border:1px solid var(--line2);border-radius:4px;color:var(--tx2)}
+.sq{width:8px;height:8px;border-radius:50%;background:var(--sig)}
+.caps{display:flex}
+.caps button{width:46px;height:36px;border:0;background:transparent;color:var(--mut)}
+.caps button:hover{background:#22262D;color:var(--tx)}
+.caps button.x:hover{background:#C42B1C;color:#fff}
+
+.banner{display:none;margin:12px 16px 0;padding:9px 12px;border:1px solid var(--bcol,var(--coral));background:#1A1416;border-radius:4px;align-items:center;gap:10px}
+.banner.on{display:flex}
+.banner p{margin:0;flex:1;color:var(--tx2)}
+.banner b{color:var(--tx);font-weight:600}
+
+.body{padding:16px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px}
+.box{background:var(--surf);border:1px solid var(--line2);border-radius:6px;padding:12px 14px;min-width:0}
+.c8{grid-column:span 8}.c6{grid-column:span 6}.c4{grid-column:span 4}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.hd h2{margin:0;font:600 12px var(--ui);color:var(--tx2)}
+.hd .tick{width:3px;height:12px;background:var(--lime);border-radius:1px}
+.hd .sub{color:var(--mut)}
+.hd .sp{flex:1}
+
+.status{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.status .cap{color:var(--mut);font-size:11px}
+.status .big{font:600 30px/1 var(--ui);color:var(--sig);letter-spacing:.5px}
+.status .meta{color:var(--mut);display:flex;flex-direction:column;gap:2px;padding-bottom:2px}
+.status .meta .mono{color:var(--tx2)}
+.ctrl{margin-left:auto;display:flex;gap:6px;align-self:center}
+.btn{height:28px;padding:0 14px;border:1px solid var(--line2);background:#1C2027;border-radius:4px}
+.btn:hover{background:#252A32}
+.btn:active{background:#2C323B}
+.btn.pri{background:var(--lime);color:#0B0D07;border-color:var(--lime);font-weight:600}
+.btn:disabled{color:#5B616C;background:#16191E;border-color:var(--line)}
+.btn.pri:disabled{background:#4A5A26;border-color:#4A5A26;color:#22280F}
+
+svg.flow{display:block;width:100%;height:auto;margin-top:8px;shape-rendering:auto}
+.flow .base{fill:none;stroke:#2A2F37;stroke-width:1.5}
+.flow .ov{fill:none;stroke:var(--cyan);stroke-width:1.5;stroke-dasharray:3 9}
+[data-state=stopped] .flow .ov.out{display:none}
+[data-state=stopped] .flow .ov{stroke:var(--coral)}
+[data-state=foreign] .flow .ov{stroke:var(--amber)}
+.flow .node{fill:var(--sunk);stroke:#363C46}
+.flow text{font:12px var(--ui);fill:var(--mut)}
+.flow text.m{font:12px var(--mono);fill:var(--tx2)}
+.flow text.b{font:600 12px var(--ui);fill:var(--tx)}
+
+.tiles{grid-column:span 4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile.wide{grid-column:span 2}
+.tile .lab{color:var(--mut)}
+.tile .num{font:600 26px var(--mono);margin-top:4px}
+svg.spark{display:block;width:100%;height:54px;margin-top:6px}
+.spark .ln{fill:none;stroke:var(--cyan);stroke-width:1.5}
+
+.kv{display:grid;grid-template-columns:96px minmax(0,1fr);row-gap:8px;column-gap:12px}
+.kv dt{color:var(--mut)} .kv dd{margin:0;font-family:var(--mono);color:var(--tx2);overflow-wrap:anywhere}
+.ok{color:var(--lime)} .bad{color:var(--coral)} .warn{color:var(--amber)}
+.actions{display:flex;gap:6px;margin-top:12px}
+
+.rule{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:1px solid var(--line);background:var(--sunk);border-radius:4px;margin-bottom:6px}
+.rule .dst{font-family:var(--mono)} .rule .arr{color:var(--mut);font-family:var(--mono)} .rule .sp{flex:1}
+.rule.off{color:var(--mut)}
+.st{font-size:11px;padding:1px 8px;border:1px solid var(--line2);border-radius:3px;color:var(--mut)}
+.st.live{color:var(--lime);border-color:#55692A}
+.st.dead{color:var(--coral);border-color:#6E3333}
+.st.amb{color:var(--amber);border-color:#6E5527}
+.src{margin-top:8px;color:var(--mut);line-height:1.6}
+
+/* ListView(Details) look */
+.lv{border:1px solid var(--line2);background:var(--sunk);border-radius:2px;overflow:hidden}
+.lv .th{display:grid;height:26px;align-items:center;background:var(--hdr);border-bottom:1px solid var(--line2);color:var(--mut);font-weight:600}
+.lv .th span{padding:0 8px;border-right:1px solid var(--line)}
+.lv .rows{overflow-y:scroll;scrollbar-color:#3A3F48 var(--sunk);scrollbar-width:thin}
+.lv .tr{display:grid;height:24px;align-items:center;font-family:var(--mono);border-bottom:1px solid #15181D;white-space:nowrap}
+.lv .tr span{padding:0 8px;overflow:hidden;text-overflow:ellipsis}
+.lv .tr.sel{background:#2B3A5C}
+.log .th,.log .tr{grid-template-columns:76px 52px minmax(0,1fr)}
+.log .rows{height:262px}
+.k-conn{color:var(--cyan)} .k-err{color:var(--coral)} .k-info{color:var(--mut)} .k-warn{color:var(--amber)} .k-mgr{color:var(--lime)}
+.tr.e span:last-child{color:var(--coral)}
+.hosts .th,.hosts .tr{grid-template-columns:minmax(0,1fr) 46px 40px 70px}
+.hosts .tr{height:30px}
+.hosts .rows{height:262px;overflow-y:auto}
+.bar{height:6px;background:#1D2128;margin:0 8px}
+.bar i{display:block;height:100%;background:var(--cyan)}
+.tr.hit{background:#14303D}
+.filt{display:inline-flex;border:1px solid var(--line2);border-radius:4px;overflow:hidden}
+.filt button{border:0;border-right:1px solid var(--line2);background:#1C2027;padding:3px 10px;color:var(--mut)}
+.filt button:last-child{border-right:0}
+.filt button[aria-pressed=true]{background:#2B3A5C;color:var(--tx)}
+
+.statusbar{display:flex;gap:18px;padding:6px 16px;border-top:1px solid var(--line);background:#0B0D10;color:var(--mut)}
+.statusbar .sp{flex:1}
+.statusbar .on{color:var(--lime)}
+</style>
+</head>
+<body data-state="running">
+<div class="win" role="application" aria-label="FpProxyManager 메인 창 (WinForms 재현)">
+  <div class="titlebar">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="15" height="15" rx="4" stroke="#363C46"></rect><path d="M3 8h2l1.5-3 2 6 1.5-3h3" stroke="#C8F55A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    <b>fp·proxy</b><small>FpProxyManager · v0.1</small>
+    <span class="pill"><span class="sq"></span><span id="pillTxt">실행 중 · 127.0.0.1:8090</span></span>
+    <div class="caps">
+      <button aria-label="최소화">─</button><button aria-label="최대화">□</button><button class="x" aria-label="트레이로 숨기기">✕</button>
+    </div>
+  </div>
+
+  <div class="banner" id="banner"><p id="bannerTxt"></p><button class="btn pri" id="bannerBtn"></button></div>
+
+  <div class="body">
+    <section class="box c8" aria-label="프록시 상태">
+      <div class="status">
+        <div><div class="cap">STATUS</div><div class="big" id="bigStatus">RUNNING</div></div>
+        <div class="meta">
+          <span>listen <span class="mono">127.0.0.1:8090</span> · preset <span class="mono">chrome</span></span>
+          <span>uptime <span class="mono" id="uptime">00:41:07</span> · PID <span class="mono" id="pidTop">18432</span></span>
+        </div>
+        <div class="ctrl">
+          <button class="btn pri" id="bStart" disabled>▶  Start</button>
+          <button class="btn" id="bStop">■  Stop</button>
+          <button class="btn" id="bRestart">↻  Restart</button>
+        </div>
+      </div>
+      <svg class="flow" viewBox="0 0 760 214" role="img" aria-label="트래픽 흐름 (정적 다이어그램)">
+        <g id="paths">
+          <path class="base" d="M128,107 L304,107"></path>
+          <path class="base" d="M356,107 C470,107 480,24 590,24"></path>
+          <path class="base" d="M356,107 C470,107 480,65 590,65"></path>
+          <path class="base" d="M356,107 C470,107 480,107 590,107"></path>
+          <path class="base" d="M356,107 C470,107 480,148 590,148"></path>
+          <path class="base" d="M356,107 C470,107 480,189 590,189"></path>
+        </g>
+        <g id="ovs"></g>
+        <rect class="node" x="8" y="84" width="120" height="46" rx="6"></rect>
+        <text class="b" x="20" y="104">Burp Suite</text>
+        <text x="20" y="120">upstream 규칙 3</text>
+        <circle class="node" cx="330" cy="107" r="24"></circle>
+        <circle id="core" cx="330" cy="107" r="8" fill="#C8F55A"></circle>
+        <text class="m" x="330" y="152" text-anchor="middle" id="orbName">impersonate-proxy</text>
+        <text x="330" y="168" text-anchor="middle">:8090</text>
+        <g id="hostNodes"></g>
+      </svg>
+    </section>
+
+    <div class="tiles">
+      <section class="box tile wide"><div class="lab">CONNECT · 기동 이후</div><div class="num" id="nConn">214</div>
+        <svg class="spark" viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path class="ln" id="spL"></path></svg></section>
+      <section class="box tile"><div class="lab">오류 · h2 roundtrip</div><div class="num" id="nErr" style="color:var(--coral)">3</div></section>
+      <section class="box tile"><div class="lab">h2 비율</div><div class="num">97%</div></section>
+    </div>
+
+    <section class="box c6" aria-label="프로세스">
+      <div class="hd"><span class="tick"></span><h2>프로세스</h2><span class="sub">판정 = 8090 소유 PID의 실행 경로 + SHA-256</span></div>
+      <dl class="kv">
+        <dt>PID</dt><dd id="kvPid">18432</dd>
+        <dt>LISTEN</dt><dd>127.0.0.1:8090 ← pentest.yaml</dd>
+        <dt>실행 파일</dt><dd id="kvExe">D:\tools\fp-proxy\bin\impersonate-proxy.exe</dd>
+        <dt>SHA-256</dt><dd id="kvSha"></dd>
+        <dt>설정</dt><dd>run\imp\pentest.yaml · mgmt_listen ""</dd>
+        <dt>로그</dt><dd>run\imp\stderr.log · 상속 파일 핸들</dd>
+      </dl>
+      <div class="actions"><button class="btn">yaml 열기</button><button class="btn">폴더 열기</button><button class="btn">해시 재등록</button></div>
+    </section>
+
+    <section class="box c6" aria-label="Burp 업스트림 규칙">
+      <div class="hd"><span class="tick"></span><h2>Burp 업스트림 규칙</h2><span class="sub">→ 127.0.0.1:8090</span><span class="sp"></span><span class="sub">READ-ONLY</span></div>
+      <div id="rules"></div>
+      <div class="src">출처 <span class="mono">%AppData%\BurpSuite\UserConfig.json</span> · <span class="mono">user_options.connections.upstream_proxy.servers</span><br>Burp는 종료할 때 기록하므로, 실행 중 바꾼 규칙은 export 파일을 지정해 확인</div>
+    </section>
+
+    <section class="box c8" aria-label="로그">
+      <div class="hd"><span class="tick"></span><h2>로그</h2><span class="sub mono">stderr.log tail</span><span class="sp"></span>
+        <div class="filt" role="group" aria-label="로그 필터"><button data-f="all" aria-pressed="true">전체</button><button data-f="conn" aria-pressed="false">CONNECT</button><button data-f="err" aria-pressed="false">오류</button></div>
+      </div>
+      <div class="lv log"><div class="th"><span>시각</span><span>종류</span><span>메시지</span></div><div class="rows" id="log"></div></div>
+    </section>
+
+    <section class="box c4" aria-label="호스트">
+      <div class="hd"><span class="tick"></span><h2>호스트</h2><span class="sub">CONNECT 집계</span></div>
+      <div class="lv hosts"><div class="th"><span>host</span><span>n</span><span>err</span><span>비율</span></div><div class="rows" id="hosts"></div></div>
+    </section>
+  </div>
+
+  <div class="statusbar">
+    <span class="mono">%LocalAppData%\FpProxyManager\settings.json</span>
+    <span>로그온 자동실행 <span class="on">ON</span></span><span>watchdog <span class="on">ON</span></span><span>포트 확인 2s</span>
+    <span class="sp"></span><span>창 닫기 = 트레이로 숨김</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const NS = 'http://www.w3.org/2000/svg';
+  const body = document.body;
+  if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');
+  addEventListener('contextmenu', (e) => e.preventDefault());   // a WinForms window has no browser menu
+
+  const REG = 'D:\\tools\\fp-proxy\\bin\\impersonate-proxy.exe';
+  const hosts = [
+    { h: 'www.example.com', n: 96, e: 0, w: 5, y: 24 }, { h: 'static.example.com', n: 71, e: 0, w: 4, y: 65 },
+    { h: 'api.example.com', n: 18, e: 0, w: 2, y: 107 }, { h: 'www.example.net', n: 22, e: 0, w: 2, y: 148 },
+    { h: 'api.example.net', n: 7, e: 3, w: 1.2, y: 189 },
+  ];
+  const rules = [{ d: '*.example.com', on: true }, { d: '*.example.net', on: true }, { d: '*.example.org', on: false }];
+  let state = 'running', conn = 214, err = 3, pid = 18432, filter = 'all';
+  let startAt = Date.now() - (41 * 60 + 7) * 1000;
+
+  // overlays: dash offset advanced by the 100ms Timer (no CSS animation)
+  const ovs = $('#ovs');
+  $$('#paths path').forEach((p, i) => { const o = p.cloneNode(); o.setAttribute('class', 'ov ' + (i ? 'out' : 'in')); ovs.appendChild(o); });
+  const hn = $('#hostNodes');
+  hosts.forEach((h) => {
+    const g = document.createElementNS(NS, 'g');
+    g.innerHTML = `<circle cx="594" cy="${h.y}" r="4" fill="#BDC2CC"></circle><text class="m" x="606" y="${h.y + 4}">${h.h}</text>`;
+    hn.appendChild(g); h.dot = g.firstChild;
+  });
+  let dash = 0, blink = 0;
+  setInterval(() => {                         // System.Windows.Forms.Timer · Interval=100
+    dash = (dash + 3) % 12;
+    $$('.ov', ovs).forEach((o) => o.setAttribute('stroke-dashoffset', -dash));
+    blink++;
+    $('#core').setAttribute('fill', state === 'stopped' ? '#4A505B' : (blink % 10 < 7 ? getComputedStyle(body).getPropertyValue('--sig') : '#2A2F37'));
+  }, 100);
+
+  // sparkline: redrawn whole every 4s tick
+  const buckets = Array.from({ length: 32 }, (_, i) => 3 + Math.round(5 * Math.abs(Math.sin(i / 3.2)) + Math.random() * 4));
+  function drawSpark() {
+    const W = 300, H = 54, max = Math.max(10, ...buckets) * 1.15;
+    $('#spL').setAttribute('d', buckets.map((v, i) => (i ? 'L' : 'M') + (i * W / (buckets.length - 1)).toFixed(1) + ',' + (H - (v / max) * (H - 6) - 3).toFixed(1)).join(' '));
+  }
+  setInterval(() => { buckets.shift(); buckets.push(0); drawSpark(); }, 4000);
+
+  // hosts ListView (OwnerDraw bar column)
+  function renderHosts(hitIdx) {
+    const max = Math.max(...hosts.map((h) => h.n));
+    $('#hosts').innerHTML = hosts.map((h, i) => `<div class="tr${i === hitIdx ? ' hit' : ''}"><span>${h.h}</span><span style="text-align:right">${h.n}</span><span style="text-align:right;color:${h.e ? 'var(--coral)' : 'var(--mut)'}">${h.e}</span><span><div class="bar"><i style="width:${Math.round(h.n / max * 100)}%"></i></div></span></div>`).join('');
+  }
+
+  // log ListView
+  const logEl = $('#log');
+  const clock = (d = new Date()) => d.toTimeString().slice(0, 8);
+  const ago = (sec) => clock(new Date(Date.now() - sec * 1000));
+  function addLog(k, m, t) {
+    const tag = { conn: 'CONN', err: 'ERR', info: 'INFO', warn: 'WARN', mgr: 'MGR' }[k];
+    const r = document.createElement('div');
+    r.className = 'tr' + (k === 'err' ? ' e' : ''); r.dataset.k = k;
+    r.innerHTML = `<span style="color:var(--mut)">${t || clock()}</span><span class="k-${k}">${tag}</span><span></span>`;
+    r.lastChild.textContent = m;
+    r.style.display = filter === 'all' || filter === k ? '' : 'none';
+    logEl.appendChild(r);
+    if (logEl.children.length > 200) logEl.firstChild.remove();
+    logEl.scrollTop = logEl.scrollHeight;     // EnsureVisible(last)
+  }
+  [[clock(new Date(startAt)), 'info', 'listening on 127.0.0.1:8090  preset=chrome'],
+   [ago(2165), 'conn', 'CONNECT www.example.com:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(2165), 'conn', 'CONNECT static.example.com:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(2162), 'conn', 'CONNECT www.example.net:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(2161), 'conn', 'CONNECT api.example.net:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(2158), 'err', 'h2 roundtrip(api.example.net): stream error: stream ID 7; INTERNAL_ERROR'],
+   [ago(535), 'conn', 'CONNECT www.example.com:443 proto=h2 preset=chrome upstream=direct'],
+   [ago(256), 'err', 'h2 roundtrip(api.example.net): context canceled'],
+   [ago(47), 'conn', 'CONNECT api.example.com:443 proto=h2 preset=chrome upstream=direct']].forEach(([t, k, m]) => addLog(k, m, t));
+  $$('.filt button').forEach((b) => b.addEventListener('click', () => {
+    filter = b.dataset.f; $$('.filt button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    $$('.tr', logEl).forEach((r) => { r.style.display = filter === 'all' || filter === r.dataset.k ? '' : 'none'; });
+  }));
+
+  // events: counters jump, the host row and node flash for one tick-ish, no travelling packet
+  const pick = () => { const tot = hosts.reduce((a, h) => a + h.w, 0); let r = Math.random() * tot; return hosts.findIndex((h) => (r -= h.w) < 0); };
+  (function loop() {
+    if (!document.hidden && (state === 'running' || state === 'hash')) {
+      const i = pick(), h = hosts[i], isErr = Math.random() < .06;
+      conn++; h.n++; buckets[buckets.length - 1]++;
+      $('#nConn').textContent = conn.toLocaleString();
+      if (isErr) { err++; h.e++; $('#nErr').textContent = err; addLog('err', `h2 roundtrip(${h.h}): context canceled`); }
+      else addLog('conn', `CONNECT ${h.h}:443 proto=h2 preset=chrome upstream=direct`);
+      renderHosts(i);
+      h.dot.setAttribute('fill', '#5CD6FF');
+      setTimeout(() => { h.dot.setAttribute('fill', '#BDC2CC'); renderHosts(-1); }, 300);
+    }
+    setTimeout(loop, 650 + Math.random() * 1300);
+  })();
+  setInterval(() => {
+    const up = state !== 'stopped' && state !== 'starting'; const s = Math.floor((Date.now() - startAt) / 1000);
+    $('#uptime').textContent = up ? [s / 3600, (s % 3600) / 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':') : '—';
+  }, 1000);
+
+  const S = {
+    running: { big: 'RUNNING', pill: '실행 중 · 127.0.0.1:8090', exe: REG, sha: '<span class="ok">87d01de4…c2a9  ✓</span> 등록값 일치' },
+    stopped: { big: 'STOPPED', pill: '정지 · 8090 LISTEN 없음', exe: '(8090 LISTEN 없음)', sha: '<span style="color:var(--mut)">87d01de4…c2a9 · 마지막 확인값</span>',
+      banner: ['coral', '<b>Burp 업스트림 규칙 2건이 127.0.0.1:8090을 가리키는데 프록시가 꺼져 있습니다.</b> 해당 호스트는 Burp가 에러 페이지를 HTTP 200으로 돌려줍니다.', '지금 기동'] },
+    foreign: { big: 'FOREIGN', pill: '미등록 프로세스가 8090 점유', exe: 'D:\\tools\\fp-proxy\\bin\\ja3proxy.exe', sha: '<span class="warn">등록 exe 아님</span>',
+      banner: ['amber', '<b>8090을 등록되지 않은 exe(ja3proxy.exe · PID 20716)가 점유하고 있습니다.</b> 확인 후 해당 PID만 종료하고 기동합니다.', 'PID 20716 종료 후 기동'] },
+    hash: { big: 'HASH ≠', pill: '실행 중 · exe 해시 변경됨', exe: REG, sha: '<span class="bad">5b19e0aa…7f03</span> ≠ 등록값 87d01de4…',
+      banner: ['amber', '<b>같은 경로의 exe 해시가 등록값과 다릅니다.</b> 의도한 재빌드라면 새 해시로 다시 등록하세요.', '새 해시로 재등록'] },
+    starting: { big: 'STARTING', pill: '기동 중…', exe: REG, sha: '검증 중…' },
+  };
+  function setState(st) {
+    const prev = state; state = st; body.dataset.state = st; const s = S[st];
+    $('#bigStatus').textContent = s.big; $('#pillTxt').textContent = s.pill;
+    $('#kvExe').textContent = s.exe; $('#kvSha').innerHTML = s.sha;
+    $('#orbName').textContent = st === 'foreign' ? 'ja3proxy.exe' : 'impersonate-proxy';
+    $('#pidTop').textContent = $('#kvPid').textContent = st === 'stopped' || st === 'starting' ? '—' : st === 'foreign' ? '20716' : String(pid);
+    $('#bStart').disabled = st === 'running' || st === 'hash' || st === 'starting';
+    $('#bStop').disabled = st === 'stopped' || st === 'starting';
+    $('#bRestart').disabled = st !== 'running' && st !== 'hash';
+    const bn = $('#banner');
+    if (s.banner) { bn.style.setProperty('--bcol', `var(--${s.banner[0]})`); $('#bannerTxt').innerHTML = s.banner[1]; $('#bannerBtn').textContent = s.banner[2]; bn.classList.add('on'); }
+    else bn.classList.remove('on');
+    $('#rules').innerHTML = rules.map((r) => {
+      const up = st === 'running' || st === 'hash' || st === 'starting';
+      const chip = !r.on ? '<span class="st">disabled</span>' : st === 'foreign' ? '<span class="st amb">미등록 exe 경유</span>' : up ? '<span class="st live">● 경유 중</span>' : '<span class="st dead">● 대상 꺼짐</span>';
+      return `<div class="rule${r.on ? '' : ' off'}"><span class="dst">${r.d}</span><span class="arr">→ :8090</span><span class="sp"></span>${chip}</div>`;
+    }).join('');
+    if (st === 'stopped' && prev !== 'stopped') addLog('mgr', `사용자 Stop → PID ${pid} 종료 확인 · 8090 해제`);
+  }
+  function boot() {
+    setState('starting'); addLog('mgr', 'CreateProcess impersonate-proxy.exe -config pentest.yaml (cwd run\\imp)');
+    setTimeout(() => {
+      pid = 18000 + Math.floor(Math.random() * 6000); startAt = Date.now(); conn = 0; err = 0;
+      $('#nConn').textContent = '0'; $('#nErr').textContent = '0'; hosts.forEach((h) => { h.n = 0; h.e = 0; }); renderHosts(-1);
+      addLog('info', 'listening on 127.0.0.1:8090  preset=chrome'); setState('running');
+    }, 1100);
+  }
+  $('#bStart').addEventListener('click', boot);
+  $('#bRestart').addEventListener('click', boot);
+  $('#bStop').addEventListener('click', () => setState('stopped'));
+  $('#bannerBtn').addEventListener('click', () => (state === 'hash' ? setState('running') : boot()));
+  addEventListener('message', (e) => {
+    const st = e.data && e.data.fpState; if (!st) return;
+    if (st === 'running') { if (state === 'stopped' || state === 'foreign') boot(); else setState('running'); }
+    else setState(st);
+  });
+
+  setState('running'); drawSpark(); renderHosts(-1);
+})();
+</script>
+</body>
+</html>

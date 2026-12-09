@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FpProxyManager — WebView2 vs WinForms 비교</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{--bg:#07080B;--surf:#111419;--surf2:#181C23;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
+  --tx:#ECEEF3;--tx2:#C3C8D2;--mut:#8B93A3;--lime:#C8F55A;--cyan:#5CD6FF;--amber:#FFB547;--coral:#FF6B6B;
+  --sans:'Pretendard Variable','Pretendard','Segoe UI','Malgun Gothic',sans-serif;--mono:'Cascadia Code',Consolas,'Malgun Gothic',monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.6 var(--sans)}
+.wrap{max-width:1340px;margin:0 auto;padding:32px 30px 80px;display:flex;flex-direction:column;gap:22px}
+h1{margin:0;font-size:26px;letter-spacing:-.01em}
+.lead{margin:6px 0 0;color:var(--tx2);max-width:900px}
+code,.mono{font-family:var(--mono);font-size:.92em}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;position:sticky;top:0;z-index:3;padding:12px 0;background:linear-gradient(var(--bg) 75%,transparent)}
+.bar .lab{color:var(--mut);font-size:12.5px}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--surf);border:1px solid var(--line)}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:7px;color:var(--mut);font:600 12.5px var(--sans);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--surf2);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line2)}
+.seg.st button{font-family:var(--mono);font-weight:500;font-size:12px}
+#hardBox[hidden]{display:none}
+
+/* windows-11-ish host frame (the exe's own HWND) */
+.frame{border-radius:8px;border:1px solid #3A3F48;box-shadow:0 30px 90px -20px rgba(0,0,0,.75);overflow:hidden;background:#0D0F13;position:relative;transition:background .2s}
+.frame.white{background:#fff}
+.frame iframe{display:block;width:1280px;max-width:100%;height:1150px;border:0;opacity:0;transition:opacity .25s}
+.frame.ready iframe{opacity:1}
+.cap{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--tx2);font-weight:600}
+.cap .tag{font:600 11px var(--mono);letter-spacing:.06em;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--mut)}
+.cap .tag.a{color:var(--lime);border-color:rgba(200,245,90,.35)}
+.cap .tag.b{color:var(--cyan);border-color:rgba(92,214,255,.35)}
+.single .frame{width:1282px;max-width:100%}
+
+/* side by side: 1280px windows scaled to half */
+.sbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.sbs .frame{height:calc(1150px * var(--s,.5))}
+.sbs .frame iframe{width:1280px;max-width:none;height:1150px;transform:scale(var(--s,.5));transform-origin:0 0}
+
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.card h2{margin:0 0 12px;font-size:16px}
+.card p{margin:0 0 10px;color:var(--tx2)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-top:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;font-size:12.5px;border-top:0}
+td b{color:var(--tx)}
+.ok{color:var(--lime)} .no{color:var(--coral)} .meh{color:var(--amber)}
+.try{display:inline-block;font-size:12px;color:var(--amber);border:1px dashed rgba(255,181,71,.45);border-radius:6px;padding:0 6px;margin-left:6px}
+.rec{border-color:rgba(200,245,90,.3);background:linear-gradient(rgba(200,245,90,.05),transparent)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+@media (max-width:1000px){.sbs,.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>FpProxyManager — 같은 화면, 두 가지 구현</h1>
+    <p class="lead">A는 목업 HTML을 exe 창 안의 WebView2에 그대로 띄운 모습이고, B는 WinForms 컨트롤과 GDI+로 직접 그렸을 때 현실적으로 나오는 모습을 재현한 것입니다. 바깥 테두리는 exe의 창(HWND)입니다. 위쪽 상태 버튼은 두 화면에 동시에 적용됩니다.</p>
+  </header>
+
+  <div class="bar">
+    <span class="lab">보기</span>
+    <div class="seg" id="view">
+      <button data-v="a" aria-pressed="true">A · WebView2</button>
+      <button data-v="b" aria-pressed="false">B · WinForms</button>
+      <button data-v="sbs" aria-pressed="false">나란히</button>
+    </div>
+    <span class="lab">상태</span>
+    <div class="seg st" id="st">
+      <button data-st="running" aria-pressed="true">RUNNING</button>
+      <button data-st="stopped" aria-pressed="false">STOPPED</button>
+      <button data-st="foreign" aria-pressed="false">FOREIGN</button>
+      <button data-st="hash" aria-pressed="false">HASH ≠</button>
+    </div>
+    <span id="hardBox"><span class="lab">A안 WebView2 설정&nbsp;&nbsp;</span>
+      <span class="seg" id="hard">
+        <button data-h="on" aria-pressed="true">티 지우기 적용</button>
+        <button data-h="off" aria-pressed="false">기본값 그대로</button>
+      </span>
+    </span>
+  </div>
+
+  <section id="stage"></section>
+
+  <section class="card">
+    <h2>WebView2에서 “웹 티”가 나는 곳, 그리고 끄는 방법</h2>
+    <p>위의 <b>기본값 그대로</b>를 누르면 아래 항목을 A 화면에서 직접 확인할 수 있습니다(<span class="try">해보기</span> 표시). 모두 설정 한 줄이나 CSS 몇 줄로 꺼지고, 끄고 나면 사용자가 구분할 수 있는 흔적은 사실상 마지막 줄 하나만 남습니다.</p>
+    <table>
+      <thead><tr><th style="width:30%">티 나는 요소 (기본값)</th><th>끄는 방법</th></tr></thead>
+      <tbody>
+        <tr><td><b>창이 뜰 때 흰 화면 번쩍</b><span class="try">보기 전환 시</span></td><td><code>DefaultBackgroundColor = #0D0F13</code>로 맞추고, 첫 <code>NavigationCompleted</code> 이후에 창을 <code>Show()</code></td></tr>
+        <tr><td><b>우클릭 시 브라우저 메뉴</b>(뒤로·새로 고침·인쇄·검사)<span class="try">우클릭</span></td><td><code>Settings.AreDefaultContextMenusEnabled = false</code>. 로그 행 복사 같은 필요한 메뉴는 HTML로 직접 그림</td></tr>
+        <tr><td><b>Ctrl+휠 확대, Ctrl+F 찾기, F5 새로 고침, Ctrl+P 인쇄</b><span class="try">Ctrl+휠</span></td><td><code>IsZoomControlEnabled = false</code>, <code>AreBrowserAcceleratorKeysEnabled = false</code></td></tr>
+        <tr><td><b>라벨·버튼 글자가 드래그로 선택됨</b><span class="try">드래그</span></td><td>CSS <code>user-select:none</code>. 경로와 로그 칸만 선택 허용</td></tr>
+        <tr><td><b>밝은 기본 스크롤바</b><span class="try">로그 칸</span></td><td><code>color-scheme:dark</code> + <code>::-webkit-scrollbar</code> 커스텀</td></tr>
+        <tr><td><b>기본 포커스 링</b>(파란 테두리)<span class="try">Tab 키</span></td><td><code>:focus-visible</code>에 앱 색으로 지정(키보드 사용자용으로 남김)</td></tr>
+        <tr><td><b>링크 hover 시 좌하단 URL 표시줄, F12 개발자 도구</b></td><td><code>IsStatusBarEnabled = false</code>, <code>AreDevToolsEnabled = false</code>(디버그 빌드만 허용)</td></tr>
+        <tr><td><b>글꼴이 늦게 뜨거나 오프라인이면 바뀜</b>(이 목업은 CDN 사용)</td><td>폰트·HTML을 exe에 내장하고 <code>SetVirtualHostNameToFolderMapping("app.local", …)</code>으로 로컬 제공. 네트워크를 전혀 타지 않음</td></tr>
+        <tr><td><b>exe 옆에 <code>FpProxyManager.exe.WebView2\</code> 폴더 생성</b></td><td>사용자 데이터 폴더를 <code>%LocalAppData%\FpProxyManager\WebView2</code>로 지정(BurpManager와 같은 방식)</td></tr>
+        <tr><td><b class="meh">작업 관리자에 msedgewebview2.exe 프로세스 4~6개</b></td><td class="meh">숨길 수 없음. 메모리도 대략 +80~150MB. 화면으로는 구분이 안 되고, 프로세스 목록을 볼 때만 보이는 유일한 흔적</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>A · B 비교</h2>
+    <table>
+      <thead><tr><th style="width:20%">항목</th><th style="width:40%">A · WebView2 (HTML 그대로)</th><th>B · WinForms 직접 그리기</th></tr></thead>
+      <tbody>
+        <tr><td>모션</td><td class="ok">목업 그대로(패킷 이동, 펄스, 카운트업, 블러 전환). GPU 합성</td><td class="meh">Timer(100ms) 틱 단위. 점선 흐름과 점 깜빡임 정도이고, 패킷 이동은 패널 전체를 30fps로 다시 그려야 해서 생략</td></tr>
+        <tr><td>시각 표현</td><td class="ok">반투명, 글로우, 그라디언트, 가변 굵기 글꼴</td><td class="meh">단색 면과 1px 선. 반투명 자식 컨트롤 불가. 굵기는 Regular/Semibold 고정</td></tr>
+        <tr><td>글자 렌더링</td><td>DirectWrite 회색조 AA. 앱 안에서는 일관됨</td><td>GDI ClearType. 작은 글자는 더 또렷함</td></tr>
+        <tr><td>구현 비용</td><td class="ok">화면은 목업 재사용. C#은 프로세스 제어·포트 확인·파일 tail만 하고 JSON 메시지로 전달</td><td class="no">화면 전부 수작업(OwnerDraw 카드·ListView·SVG 대체 그리기). BurpManager에서 겪은 EM_SETRECT·포커스 사각형·잔상 함정 재발 가능</td></tr>
+        <tr><td>디자인 수정</td><td class="ok">HTML/CSS만 바꾸면 됨. 브라우저에서 먼저 확인 가능</td><td class="no">C# 수정 → 빌드 → 픽셀 확인 반복</td></tr>
+        <tr><td>메모리·기동</td><td class="meh">+80~150MB, 첫 화면 0.3~0.6초</td><td class="ok">40~60MB, 즉시 표시</td></tr>
+        <tr><td>의존성</td><td>WebView2 Runtime(Win11 기본 내장). 단일파일 publish는 BurpManager에서 이미 검증됨</td><td class="ok">없음</td></tr>
+        <tr><td>RDP·숨김 상태</td><td>창이 숨겨지면 <code>visibilitychange</code>로 시뮬레이션·모션 정지, 트레이 상주 중에는 렌더 0</td><td>Timer 정지 처리 필요(같은 원칙)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="cols">
+    <section class="card rec">
+      <h2>정리</h2>
+      <p><b>설정을 적용하면 화면만 봐서는 웹인지 알 수 없습니다.</b> 남는 흔적은 작업 관리자의 msedgewebview2.exe 프로세스와 메모리 정도입니다.</p>
+      <p>트레이 상주 앱이라 창을 여는 시간이 짧고, 숨겨져 있을 때는 렌더가 멈추므로 메모리 외 비용은 거의 없습니다. 목업을 그대로 쓰는 A가 구현과 수정 비용 모두에서 유리합니다.</p>
+    </section>
+    <section class="card">
+      <h2>A안 구조 미리보기</h2>
+      <p class="mono" style="white-space:pre;font-size:12.5px;line-height:1.75;color:var(--tx2);margin:0">FpProxyManager.exe (WinForms 호스트, 크롬리스)
+ ├ WebView2 ── https://app.local/index.html  <span style="color:var(--mut)">← 내장 리소스</span>
+ │    ↑ PostWebMessageAsJson(state, log, hosts, rules)
+ │    ↓ WebMessageReceived(start / stop / restart / rehash)
+ ├ ProxyProcess · PortProbe · Integrity · LogTail · BurpRules
+ └ TrayHost (NotifyIcon) — 창 숨김 = WebView2 렌더 정지</p>
+    </section>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  let view = 'a', hard = true, st = 'running';
+  const src = (k) => k === 'a' ? `fpproxy-mockup.html?embed=1${hard ? '' : '&raw=1'}` : 'fpproxy-winforms.html?embed=1';
+  const frameHTML = (k) => `<div class="frame${k === 'a' && !hard ? ' white' : ''}" data-k="${k}"><iframe title="${k === 'a' ? 'A안 WebView2' : 'B안 WinForms'}" src="${src(k)}"></iframe></div>`;
+  const cap = (k) => k === 'a'
+    ? `<div class="cap"><span class="tag a">A</span>WebView2 · HTML 그대로${hard ? '' : ' <span class="tag" style="color:var(--amber);font-family:var(--sans);letter-spacing:0">기본값 · 티 나는 상태</span>'}</div>`
+    : `<div class="cap"><span class="tag b">B</span>WinForms · 직접 그리기(재현)</div>`;
+
+  function render() {
+    const stage = $('#stage');
+    stage.className = view === 'sbs' ? 'sbs' : 'single';
+    stage.innerHTML = view === 'sbs'
+      ? `<div>${cap('a')}${frameHTML('a')}</div><div>${cap('b')}${frameHTML('b')}</div>`
+      : `${cap(view)}${frameHTML(view)}`;
+    $('#hardBox').hidden = view === 'b';
+    fit();
+    $$('#stage .frame').forEach((f) => {
+      const ifr = f.querySelector('iframe');
+      ifr.addEventListener('load', () => {
+        // raw WebView2 paints white until the first frame; the tuned one shows the app colour at once
+        const delay = f.dataset.k === 'a' && !hard ? 450 : 0;
+        setTimeout(() => {
+          f.classList.add('ready'); f.classList.remove('white');
+          if (st !== 'running') ifr.contentWindow.postMessage({ fpState: st }, '*');
+        }, delay);
+      });
+    });
+  }
+  function fit() {
+    $$('.sbs .frame').forEach((f) => f.style.setProperty('--s', (f.clientWidth / 1280).toFixed(4)));
+  }
+  addEventListener('resize', fit);
+  const press = (grp, attr, val) => $$(`#${grp} button`).forEach((b) => b.setAttribute('aria-pressed', b.dataset[attr] === val));
+
+  $$('#view button').forEach((b) => b.addEventListener('click', () => { view = b.dataset.v; press('view', 'v', view); render(); }));
+  $$('#hard button').forEach((b) => b.addEventListener('click', () => { hard = b.dataset.h === 'on'; press('hard', 'h', b.dataset.h); render(); }));
+  $$('#st button').forEach((b) => b.addEventListener('click', () => {
+    st = b.dataset.st; press('st', 'st', st);
+    $$('#stage iframe').forEach((f) => f.contentWindow && f.contentWindow.postMessage({ fpState: st }, '*'));
+  }));
+  render();
+})();
+</script>
+</body>
+</html>
